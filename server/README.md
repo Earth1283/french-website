@@ -4,7 +4,7 @@ The optional teacher backend for Oh Non! Le French Website. Run this yourself
 to create classes, author lessons/quizzes, and track student progress. The
 main site (GitHub Pages) then connects to whatever URL you host this at.
 
-No Docker, no external database — just Node.js and a SQLite file.
+No Docker, no external database — just Node.js 22 and a SQLite file.
 
 **New here?** [`SETUP.md`](SETUP.md) is a full guided walkthrough, start to
 finish, aimed at teachers rather than developers. This README is the

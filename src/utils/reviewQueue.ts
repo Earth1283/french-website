@@ -1,7 +1,7 @@
 import type { SRSCard, VocabItem } from '../types';
 import type { Mistake } from '../types/notebook';
 import { UNITS } from '../data/units';
-import { pickReviewSession, vocabKey, type ReviewSession } from './srs';
+import { pickReviewSession, lessonItemKey, type ReviewSession } from './srs';
 import { todayString } from './streak';
 
 export interface ReviewEntry {
@@ -24,8 +24,8 @@ export function buildReviewSession(
   const candidates: { item: ReviewEntry; card?: SRSCard }[] = UNITS.flatMap(unit =>
     unit.lessons
       .filter(lesson => completed.has(lesson.id))
-      .flatMap(lesson => lesson.vocab.map((vocab, idx) => {
-        const key = vocabKey(lesson.id, idx);
+      .flatMap(lesson => lesson.vocab.map(vocab => {
+        const key = lessonItemKey(lesson.id, vocab.id);
         return { item: { key, lessonTitle: lesson.title, unitEmoji: unit.emoji, vocab }, card: srsData[key] };
       })),
   );

@@ -297,13 +297,13 @@ export function Home() {
         }
 
         const sections: Array<{ label: string; units: typeof unitWithMeta }> = [
-          { label: 'Getting Started', units: unitWithMeta.filter(({ unit }) => unit.isPreA1) },
-          { label: 'Core French', units: unitWithMeta.filter(({ unit }) => unit.isA1 && !unit.isPreA1 && !unit.isA1A2 && !unit.isBeyondA1) },
-          { label: 'Going Further', units: unitWithMeta.filter(({ unit }) => unit.isA1A2) },
-          { label: 'Bonus', units: unitWithMeta.filter(({ unit }) => unit.isBeyondA1) },
-          { label: 'Connecting the Dots · A2→B1', units: unitWithMeta.filter(({ unit }) => unit.isBridge) },
-          { label: 'Independent · B1', units: unitWithMeta.filter(({ unit }) => unit.isB1) },
-          { label: 'Confident · B2', units: unitWithMeta.filter(({ unit }) => unit.isB2) },
+          { label: 'Getting Started', units: unitWithMeta.filter(({ unit }) => unit.level === 'pre-a1') },
+          { label: 'Core French', units: unitWithMeta.filter(({ unit }) => unit.level === 'a1') },
+          { label: 'Going Further', units: unitWithMeta.filter(({ unit }) => unit.level === 'a1-a2') },
+          { label: 'Bonus', units: unitWithMeta.filter(({ unit }) => unit.level === 'a2') },
+          { label: 'Connecting the Dots · A2→B1', units: unitWithMeta.filter(({ unit }) => unit.level === 'a2-b1') },
+          { label: 'Independent · B1', units: unitWithMeta.filter(({ unit }) => unit.level === 'b1') },
+          { label: 'Confident · B2', units: unitWithMeta.filter(({ unit }) => unit.level === 'b2') },
         ];
 
         return (

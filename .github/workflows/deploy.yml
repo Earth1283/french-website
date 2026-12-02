@@ -44,6 +44,12 @@ jobs:
         run: npm test
         working-directory: server
 
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Browser tests
+        run: npm run e2e
+
   deploy:
     needs: test
     if: github.event_name != 'pull_request'
@@ -67,6 +73,8 @@ jobs:
       - name: Build
         run: npm run build
         env:
+          SITE_BASE_PATH: /french-website/
+          SITE_ORIGIN: https://earth1283.github.io
           # Optional: powers the ambient Landing / Focus backdrops. If unset, the
           # app falls back to bundled gradient skins (no broken images).
           VITE_UNSPLASH_ACCESS_KEY: ${{ secrets.VITE_UNSPLASH_ACCESS_KEY }}

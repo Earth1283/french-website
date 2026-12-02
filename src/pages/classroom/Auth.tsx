@@ -226,7 +226,7 @@ export function ClassroomAuth() {
               color: mode === 'register' ? 'var(--accent)' : 'var(--text-muted)',
             }}
           >
-            Create Account
+            Sign Up
           </button>
         </div>
 

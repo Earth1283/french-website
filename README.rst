@@ -57,7 +57,7 @@ The Tech Stack (The "Ingrédients")
 Getting Started
 ===============
 
-Want to run this locally? *D'accord!*
+Use Node.js 22.12 or a newer Node 22 release. If you use nvm, run ``nvm use`` in the repository root.
 
 1.  **Clone it:** You know the drill.
 2.  **Install dependencies:**
@@ -97,13 +97,12 @@ technical reference.
 Deployment
 ==========
 
-To ship this masterpiece to GitHub Pages:
+GitHub Actions runs the checks and publishes the site to GitHub Pages on pushes to
+``main``. For a local production build served at the root of a host, run
+``npm run build`` and serve ``dist/``. Set ``SITE_BASE_PATH`` to the mount path
+when deploying beneath a directory. Set ``SITE_ORIGIN`` to the public origin
+to enable canonical and social preview links.
 
-.. code-block:: bash
-
-    npm run deploy
-
-*Bonne chance!* You're going to need it (especially for Unit 11: Grammar Survival Kit).
 
 Desktop App (Tauri)
 ====================

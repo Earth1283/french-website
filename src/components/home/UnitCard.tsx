@@ -58,19 +58,19 @@ export function UnitCard({ unit, progress, isLocked, testedOut = false }: UnitCa
               Tested out
             </span>
           )}
-          {unit.isPreA1 && (
+          {unit.level === 'pre-a1' && (
             <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[0.68rem] font-bold bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400">
               Pre-A1
             </span>
           )}
-          {unit.isA1 && !unit.isBeyondA1 && <span className="a1-tag">A1</span>}
-          {unit.isA1A2 && (
+          {unit.level === 'a1' && <span className="a1-tag">A1</span>}
+          {unit.level === 'a1-a2' && (
             <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[0.68rem] font-bold bg-teal-100 text-teal-600 dark:bg-teal-900/30 dark:text-teal-300">
               A1→A2
             </span>
           )}
           <AdvancedLevelTag unit={unit} />
-          {unit.isBeyondA1 && (
+          {unit.level === 'a2' && (
             <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[0.68rem] font-bold bg-purple-100 text-purple-700 dark:bg-purple-600 dark:text-white">
               Bonus
             </span>

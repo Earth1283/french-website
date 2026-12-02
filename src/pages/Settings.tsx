@@ -41,19 +41,18 @@ export function Settings() {
   const [xpDraft, setXpDraft] = useState(String(xp));
   const [streakDraft, setStreakDraft] = useState(String(streak));
   const [keyDraft, setKeyDraft] = useState('');
-  const [importStatus, setImportStatus] = useState<'idle' | 'ok' | 'error'>('idle');
+  const [importStatus, setImportStatus] = useState<'idle' | 'loading' | 'ok' | 'error'>('idle');
 
   useEffect(() => { setXpDraft(String(xp)); }, [xp]);
   useEffect(() => { setStreakDraft(String(streak)); }, [streak]);
 
-  function handleImport(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    importProgress(file).then(status => {
-      setImportStatus(status);
-      setTimeout(() => setImportStatus('idle'), 3000);
-    });
-    e.target.value = '';
+  async function handleImport(event: React.ChangeEvent<HTMLInputElement>) {
+    const input = event.currentTarget;
+    const file = input.files?.[0];
+    if (!file || importStatus === 'loading') return;
+    input.value = '';
+    setImportStatus('loading');
+    setImportStatus(await importProgress(file));
   }
 
   function applyXP() {
@@ -315,15 +314,16 @@ export function Settings() {
             <div>
               <p className="text-sm font-semibold text-primary">Import Progress</p>
               <p className="text-xs text-muted mt-0.5">Restore from a previously exported JSON file.</p>
+              {importStatus === 'loading' && <p role="status" className="text-xs text-muted mt-1">Restoring progress…</p>}
               {importStatus === 'ok' && (
-                <p className="text-xs font-semibold mt-1" style={{ color: 'var(--success)' }}>✓ Progress restored successfully.</p>
+                <p role="status" className="text-xs font-semibold mt-1" style={{ color: 'var(--success)' }}>✓ Progress restored successfully.</p>
               )}
               {importStatus === 'error' && (
-                <p className="text-xs font-semibold mt-1" style={{ color: 'var(--danger)' }}>Invalid file — could not import.</p>
+                <p role="status" className="text-xs font-semibold mt-1" style={{ color: 'var(--danger)' }}>Invalid file — could not import.</p>
               )}
             </div>
             <label className="cursor-pointer flex-shrink-0">
-              <input type="file" accept=".json" className="sr-only" onChange={handleImport} />
+              <input type="file" accept=".json" className="sr-only" disabled={importStatus === 'loading'} onChange={handleImport} />
               <span className="btn-tinted text-sm !py-1.5 !px-3.5">
                 <Upload size={14} /> Import
               </span>
@@ -332,10 +332,13 @@ export function Settings() {
 
           <div className="p-4 inset-divider space-y-1">
             <p className="text-xs text-muted">
-              <span className="font-semibold">Bonjour Survival</span> — All data is stored locally in your browser.
-              Nothing is sent to any server, except your Gemini key and text going directly to Google's API when you
-              use Conversation mode, DELF marking or Gemini voices, and your voice going to your browser's speech
-              service when you answer out loud.
+              Solo learning progress is stored in this browser. Classroom accounts, submissions, and results are stored
+              on your teacher’s server when you use Classroom.
+            </p>
+            <p className="text-xs text-muted">
+              Optional Gemini features send your API key and the text needed for the feature to Google. AI scoring for
+              DELF speaking sends your recordings to Google. Dictating an answer may send your voice to your browser’s
+              speech recognition service.
             </p>
             <p className="text-xs text-muted">v0.1.0</p>
           </div>

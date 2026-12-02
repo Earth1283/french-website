@@ -8,8 +8,8 @@ export const MATURE_INTERVAL_DAYS = 21;
 export const NEW_CARDS_PER_DAY = 10;
 export const REVIEWS_PER_SESSION = 40;
 
-export function vocabKey(lessonId: string, idx: number): string {
-  return `${lessonId}::${idx}`;
+export function lessonItemKey(lessonId: string, itemId: string): string {
+  return `${lessonId}::${itemId}`;
 }
 
 export function defaultCard(): SRSCard {

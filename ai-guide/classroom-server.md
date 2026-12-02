@@ -30,16 +30,9 @@ Everything lives in `server/data/` (git-ignored): the SQLite DB (WAL mode), `sec
 
 These are numbered SQL files in `src/db/migrations/` (`001_init.sql` … `010_reading_questions_bank_link.sql`), applied in order by `src/db/migrate.ts`. Add `011_…sql` and never edit a shipped one. `npm run build` copies the `.sql` files into `dist/` with a shell `cp`, so a migration that only exists in `src/` won't ship if someone builds differently.
 
-## Mirrored code
+## Shared grading
 
-The server **grades attempts itself** rather than trusting the client (commit `7822e8c`), so it carries copies of frontend logic:
-
-| Server file | Mirrors | Agreement test |
-|---|---|---|
-| `server/src/lib/grading.ts` | `src/utils/normalize.ts` + `src/utils/fuzzy.ts` | `server/test/grading.test.ts` |
-| `server/src/lib/rubric.ts` | `src/data/exam/rubric.ts` | `server/test/listening-writing.test.ts` (the code comment wrongly says `test/writing.test.ts`) |
-
-These aren't imports, they're copy-paste. A change to answer matching or the DELF grid must land in **both** places in the same commit, with both test suites run.
+The server grades attempts independently. Both apps import the same answer normalization and fuzzy matching from `server/src/shared/`, which also defines writing rubric criteria, bands, scores, and word counts.
 
 ## Types are hand-synced too
 

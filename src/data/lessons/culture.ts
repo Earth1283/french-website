@@ -8,37 +8,37 @@ export const cultureLessons: Lesson[] = [
     xpReward: 25,
     vocab: [
       {
-        french: 'Vous / Tu',
+        id: '0', french: 'Vous / Tu',
         english: 'Formal you / Informal you',
         pronunciation: 'vu / ty',
         funnyNote: 'Use "vous" with: strangers, shopkeepers, older people, your boss, anyone you just met. Use "tu" with: friends, children, colleagues who ask you to. Getting this wrong makes you seem rude OR weirdly stiff. Master it.',
       },
       {
-        french: 'Faire la bise',
+        id: '1', french: 'Faire la bise',
         english: 'To do the cheek kiss greeting',
         pronunciation: 'fɛʁ la biz',
         funnyNote: 'One kiss on each cheek (in Paris). Some regions do two, three, or four. You start by leaning to YOUR left. Do not actually make lip contact with the cheek. Make a kissing sound. This is normal.',
       },
       {
-        french: 'Excusez-moi',
+        id: '2', french: 'Excusez-moi',
         english: 'Excuse me (formal)',
         pronunciation: 'ɛkskyze mwa',
         funnyNote: 'Use this to get someone\'s attention or squeeze past someone. Much more polite than just "pardon" alone.',
       },
       {
-        french: 'Je vous en prie',
+        id: '3', french: 'Je vous en prie',
         english: 'You\'re welcome (formal)',
         pronunciation: 'ʒə vu z‿ɑ̃ pʁi',
         funnyNote: 'Very formal and elegant. In everyday situations "de rien" is fine. But "je vous en prie" will make shopkeepers smile at you approvingly.',
       },
       {
-        french: 'S\'il vous plaît / S\'il te plaît',
+        id: '4', french: 'S\'il vous plaît / S\'il te plaît',
         english: 'Please (formal / informal)',
         pronunciation: 'sil vu plɛ / sil tə plɛ',
         funnyNote: '"S\'il vous plaît" is used constantly — it\'s also how you get a waiter\'s attention. Never snap fingers or shout "garçon". Ever.',
       },
       {
-        french: 'Enchanté(e)',
+        id: '5', french: 'Enchanté(e)',
         english: 'Delighted to meet you',
         pronunciation: 'ɑ̃ʃɑ̃te',
         funnyNote: 'Said when being introduced to someone. Sounds incredibly sophisticated. Add the "(e)" if you\'re a woman. It\'s pronounced the same but it matters in writing.',
@@ -46,7 +46,7 @@ export const cultureLessons: Lesson[] = [
     ],
     exercises: [
       {
-        type: 'multiple-choice',
+        id: '0', type: 'multiple-choice',
         prompt: 'You meet your friend\'s grandmother for the first time. Which form do you use?',
         answer: 'Vous — she\'s a stranger and older',
         options: [
@@ -58,14 +58,14 @@ export const cultureLessons: Lesson[] = [
         explanation: "Use “vous” with strangers and older people, especially on first meeting. “Tu” would be presumptuous until she invites you to use it.",
       },
       {
-        type: 'fill-blank',
+        id: '1', type: 'fill-blank',
         prompt: 'You enter a boulangerie. The first word out of your mouth must be "___".',
         answer: 'Bonjour',
         hint: 'The sacred greeting',
         explanation: "“Bonjour” is the expected greeting before any request in a shop. Launching straight into a question without it is considered rude in France.",
       },
       {
-        type: 'multiple-choice',
+        id: '2', type: 'multiple-choice',
         prompt: '"La bise" is a French greeting that involves:',
         answer: 'Leaning in for cheek-to-cheek contact with a kissing sound',
         options: [
@@ -77,19 +77,19 @@ export const cultureLessons: Lesson[] = [
         explanation: "“La bise” is the cheek-kiss greeting. The other options are a handshake, a bow or a hug, which are not the usual greeting between acquaintances.",
       },
       {
-        type: 'fill-blank',
+        id: '3', type: 'fill-blank',
         prompt: 'Faire la ___ (to do the cheek-kiss greeting)',
         answer: 'bise',
         explanation: "“Faire la bise” is the set phrase for the cheek-kiss greeting. The number of kisses varies by region, but the verb stays “faire”.",
       },
       {
-        type: 'translation',
+        id: '4', type: 'translation',
         prompt: 'Say "You\'re welcome" (formal)',
         answer: 'je vous en prie',
         explanation: "“Je vous en prie” is the formal reply to “merci”, as used with vous. The informal equivalent is “je t'en prie”.",
       },
       {
-        type: 'translation',
+        id: '5', type: 'translation',
         prompt: 'Say "Pleased to meet you" (you are a man)',
         answer: 'enchanté',
         explanation: "“Enchanté” is the masculine form of the greeting. A woman says “enchantée”, which sounds the same but has the written final -e.",
@@ -103,31 +103,31 @@ export const cultureLessons: Lesson[] = [
     xpReward: 25,
     vocab: [
       {
-        french: 'Fermé le dimanche',
+        id: '0', french: 'Fermé le dimanche',
         english: 'Closed on Sunday',
         pronunciation: 'fɛʁme lə dimɑ̃ʃ',
         funnyNote: 'Most French shops — including many supermarkets — close on Sunday. Pharmacies take turns being on duty. Plan ahead. Sunday in France is sacred.',
       },
       {
-        french: 'La pause déjeuner',
+        id: '1', french: 'La pause déjeuner',
         english: 'The lunch break',
         pronunciation: 'la poz deʒœne',
         funnyNote: 'From roughly 12:00 to 14:00, many small shops close for lunch. Even in 2024. This is not laziness — it\'s civilisation.',
       },
       {
-        french: 'Le service est compris',
+        id: '2', french: 'Le service est compris',
         english: 'Service is included',
         pronunciation: 'lə sɛʁvis ɛ kɔ̃pʁi',
         funnyNote: 'You will see this at the bottom of every restaurant bill. It means the tip is built in. Leaving extra is appreciated but not expected. Do not tip 20%.',
       },
       {
-        french: 'Un jour férié',
+        id: '3', french: 'Un jour férié',
         english: 'A public holiday',
         pronunciation: 'œ̃ ʒuʁ feʁje',
         funnyNote: 'France has 11 public holidays. They all fall on Tuesdays and Thursdays. The French "make a bridge" (faire le pont) — bridging to the weekend — giving them a four-day weekend. This is genius.',
       },
       {
-        french: 'Payer par carte',
+        id: '4', french: 'Payer par carte',
         english: 'To pay by card',
         pronunciation: 'peje paʁ kaʁt',
         example: 'Je peux payer par carte ?',
@@ -135,7 +135,7 @@ export const cultureLessons: Lesson[] = [
         funnyNote: 'Most places accept card. Some small markets or boulangeries are cash only. Always ask: "Vous acceptez la carte ?"',
       },
       {
-        french: 'La monnaie',
+        id: '5', french: 'La monnaie',
         english: 'Change / Coins',
         pronunciation: 'la mɔnɛ',
         funnyNote: '"Avez-vous de la monnaie ?" = Do you have change? French cashiers will ask you for exact change with the energy of someone defusing a bomb. Try to comply.',
@@ -143,7 +143,7 @@ export const cultureLessons: Lesson[] = [
     ],
     exercises: [
       {
-        type: 'multiple-choice',
+        id: '0', type: 'multiple-choice',
         prompt: 'It\'s 13:00 on a Tuesday. The pharmacy is closed. The most likely reason is:',
         answer: 'La pause déjeuner — they close for lunch',
         options: [
@@ -155,7 +155,7 @@ export const cultureLessons: Lesson[] = [
         explanation: "Many French shops, including pharmacies, close for a long lunch break around midday. That is the usual reason for a closed door at 13:00, not a holiday or a weekday rule.",
       },
       {
-        type: 'multiple-choice',
+        id: '1', type: 'multiple-choice',
         prompt: 'Your restaurant bill says "service compris". Do you need to leave an extra tip?',
         answer: 'No — it\'s already included in the bill',
         options: [
@@ -167,26 +167,26 @@ export const cultureLessons: Lesson[] = [
         explanation: "“Service compris” means the tip is already included in the bill. Leaving extra is welcome but not required, and the other options misstate this.",
       },
       {
-        type: 'fill-blank',
+        id: '2', type: 'fill-blank',
         prompt: '"Je peux payer par ___ ?" (Can I pay by card?)',
         answer: 'carte',
         hint: 'The word for card',
         explanation: "“Payer par carte” means to pay by card. After “par”, the noun takes no article, so it's “par carte”, not “par la carte”.",
       },
       {
-        type: 'fill-blank',
+        id: '3', type: 'fill-blank',
         prompt: 'Le ___ est compris (Service is included)',
         answer: 'service',
         explanation: "“Service” is the noun in “service compris”, the built-in tip on a bill. It is masculine, so the phrase takes “le”.",
       },
       {
-        type: 'translation',
+        id: '4', type: 'translation',
         prompt: 'Say "Closed on Sunday"',
         answer: 'fermé le dimanche',
         explanation: "“Fermé le dimanche” is the usual shop sign. “Le dimanche” with the article means every Sunday, a weekly closure.",
       },
       {
-        type: 'translation',
+        id: '5', type: 'translation',
         prompt: 'Say "a public holiday"',
         answer: 'un jour férié',
         explanation: "“Un jour férié” is a legal public holiday. “Férié” is the adjective for a day off by law, and “jour” is masculine, so the article is “un”.",
@@ -200,43 +200,43 @@ export const cultureLessons: Lesson[] = [
     xpReward: 25,
     vocab: [
       {
-        french: 'L\'entrée',
+        id: '0', french: 'L\'entrée',
         english: 'The starter',
         pronunciation: 'lɑ̃tʁe',
         funnyNote: 'WARNING: "entrée" in France means the STARTER, not the main course. This is the opposite of American usage and has caused many ruined dinners.',
       },
       {
-        french: 'Le plat (principal)',
+        id: '1', french: 'Le plat (principal)',
         english: 'The main course',
         pronunciation: 'lə pla pʁɛ̃sipal',
         funnyNote: 'The main event. In a proper French meal this arrives after the starter and before the cheese. Not before or during. There is an order.',
       },
       {
-        french: 'Le fromage',
+        id: '2', french: 'Le fromage',
         english: 'The cheese course',
         pronunciation: 'lə fʁomaʒ',
         funnyNote: 'Cheese comes BEFORE dessert in France. This surprises almost everyone. It\'s not negotiable. The cheese course is a palate bridge between savoury and sweet.',
       },
       {
-        french: 'Le dessert',
+        id: '3', french: 'Le dessert',
         english: 'Dessert',
         pronunciation: 'lə desɛʁ',
         funnyNote: 'Comes last. If someone serves cheese after dessert, a small part of France weeps.',
       },
       {
-        french: 'Le digestif',
+        id: '4', french: 'Le digestif',
         english: 'The after-dinner drink',
         pronunciation: 'lə diʒɛstif',
         funnyNote: 'Cognac, Armagnac, Calvados, Chartreuse. The French believe a small shot of something strong helps digestion. Science is uncertain. The tradition is not.',
       },
       {
-        french: 'Bon appétit !',
+        id: '5', french: 'Bon appétit !',
         english: 'Enjoy your meal!',
         pronunciation: 'bɔn apeti',
         funnyNote: 'Said by the host or whoever serves the food, before everyone begins eating. Do not start eating before the host says it. This is not a suggestion.',
       },
       {
-        french: 'C\'est convivial',
+        id: '6', french: 'C\'est convivial',
         english: 'It\'s warm and sociable',
         pronunciation: 'sɛ kɔ̃vivjal',
         funnyNote: '"Convivial" in French doesn\'t mean slightly jolly — it means genuinely warm, social, and life-affirming. The French apply this word to good meals, good company, and any gathering worth attending.',
@@ -244,40 +244,40 @@ export const cultureLessons: Lesson[] = [
     ],
     exercises: [
       {
-        type: 'multiple-choice',
+        id: '0', type: 'multiple-choice',
         prompt: 'In a French meal, what comes after the plat (main course) and BEFORE dessert?',
         answer: 'Le fromage',
         options: ['Le pain', 'Le café', 'Le fromage', 'L\'entrée'],
         explanation: "Cheese comes after the main course and before dessert in the traditional order. The starter comes first, so it can't follow the main dish.",
       },
       {
-        type: 'multiple-choice',
+        id: '1', type: 'multiple-choice',
         prompt: '"L\'entrée" in French means:',
         answer: 'The starter',
         options: ['The main course', 'The entrance', 'The starter', 'The dessert'],
         explanation: "In a meal, “l'entrée” means the starter, the first course. The word also means entrance, but that is not the meal sense.",
       },
       {
-        type: 'translation',
+        id: '2', type: 'translation',
         prompt: 'What do you say before everyone starts eating?',
         answer: 'Bon appétit !',
         hint: 'The host always says this first',
         explanation: "“Bon appétit” is a wish for an enjoyable meal, said by the host before eating begins. It is not a toast and not a greeting.",
       },
       {
-        type: 'fill-blank',
+        id: '3', type: 'fill-blank',
         prompt: 'Le ___ is the after-dinner drink',
         answer: 'digestif',
         explanation: "“Digestif” is a masculine noun for an after-dinner drink, such as a spirit. It comes after the meal, so it is not an appetiser.",
       },
       {
-        type: 'fill-blank',
+        id: '4', type: 'fill-blank',
         prompt: 'C\'est ___ (It\'s warm and sociable)',
         answer: 'convivial',
         explanation: "“Convivial” is an adjective describing a warm, sociable atmosphere. After “c'est”, it stays in its basic form.",
       },
       {
-        type: 'translation',
+        id: '5', type: 'translation',
         prompt: 'Say "the main course"',
         answer: 'le plat principal',
         explanation: "“Le plat” is the main dish of the meal, and “principal” specifies that it's the main course rather than the starter or dessert.",

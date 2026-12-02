@@ -2,7 +2,7 @@ import type { ExerciseStat, Lesson, SRSCard, TestResult, Unit } from '../types';
 import { UNITS } from '../data/units';
 import { estimateSeedDifficulty } from '../data/unitDifficulty';
 import { probability2PL } from './irt';
-import { MATURE_INTERVAL_DAYS, vocabKey } from './srs';
+import { MATURE_INTERVAL_DAYS, lessonItemKey } from './srs';
 import { daysBetween, todayString } from './streak';
 
 const TEST_OUT_PROBABILITY = 0.85;
@@ -10,10 +10,6 @@ const TEST_OUT_MIN_TOPIC_ACCURACY = 2 / 3;
 const WEAK_SCORE = 0.6;
 const MIN_WEAK_EVIDENCE = 2;
 const VOCAB_WEIGHT = 0.5;
-
-export function exerciseKey(lessonId: string, exerciseIndex: number): string {
-  return `${lessonId}::${exerciseIndex}`;
-}
 
 export interface MasteryEvidence {
   exerciseStats: Record<string, ExerciseStat>;
@@ -62,16 +58,16 @@ export function lessonMastery(lesson: Lesson, { exerciseStats, srsData, latestTe
   let overdueVocabCards = 0;
   let testMisses = 0;
 
-  lesson.exercises.forEach((_, idx) => {
-    const stat = exerciseStats[exerciseKey(lesson.id, idx)];
+  lesson.exercises.forEach(exercise => {
+    const stat = exerciseStats[lessonItemKey(lesson.id, exercise.id)];
     if (!stat || stat.attempts === 0) return;
     successes += 0.7 * (stat.lastCorrect ? 1 : 0) + 0.3 * (stat.correct / stat.attempts);
     weight += 1;
     if (!stat.lastCorrect) lastExerciseMisses++;
   });
 
-  lesson.vocab.forEach((_, idx) => {
-    const card = srsData[vocabKey(lesson.id, idx)];
+  lesson.vocab.forEach(vocab => {
+    const card = srsData[lessonItemKey(lesson.id, vocab.id)];
     if (!card) return;
     successes += VOCAB_WEIGHT * cardStrength(card, today);
     weight += VOCAB_WEIGHT;

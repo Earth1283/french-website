@@ -1,10 +1,11 @@
+import { lazy, Suspense } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { TAP_TRANSITION } from '../../utils/motion';
-import { ChevronRight, Timer, BookOpen, MessageSquare, Play, ArrowRight } from 'lucide-react';
+import { Timer, BookOpen, MessageSquare, Play, ArrowRight } from 'lucide-react';
 import { useProgressStore } from '../../stores/progressStore';
-import { useLearningPath } from '../../hooks/useLearningPath';
 
+const NextLessonLink = lazy(() => import('./NextLessonLink'));
 
 /** Frosted-glass pill styling for actions floating over the photo. */
 const glassPill =
@@ -13,7 +14,6 @@ const glassPill =
 
 export function Launcher() {
   const { completedLessons, daysPracticed, xp } = useProgressStore();
-  const next = useLearningPath().path.steps[0];
   const started = completedLessons.length > 0;
 
   return (
@@ -33,28 +33,9 @@ export function Launcher() {
         </div>
       )}
 
-      {/* Primary CTA — continue / start the next lesson */}
-      {next && (
-        <motion.div whileTap={{ scale: 0.97 }} transition={TAP_TRANSITION} className="w-full max-w-sm">
-          <Link
-            to={`/unit/${next.unit.slug}/lesson/${next.lesson.id}`}
-            className="no-underline flex items-center justify-between gap-3 rounded-2xl border border-white/20 bg-white/15 px-4 py-3 backdrop-blur-xl transition-colors hover:bg-white/25"
-          >
-            <span className="flex min-w-0 items-center gap-3">
-              <span className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-white/20 text-xl">
-                {next.unit.emoji}
-              </span>
-              <span className="min-w-0 text-left">
-                <span className="block text-[0.62rem] font-semibold uppercase tracking-wider text-white/55">
-                  {started ? 'Continue' : 'Start learning'}
-                </span>
-                <span className="block truncate text-sm font-semibold text-white">{next.lesson.title}</span>
-              </span>
-            </span>
-            <ChevronRight size={18} className="flex-shrink-0 text-white/80" />
-          </Link>
-        </motion.div>
-      )}
+      <Suspense fallback={null}>
+        <NextLessonLink started={started} />
+      </Suspense>
 
       {/* Secondary launcher pills */}
       <div className="flex flex-wrap items-center justify-center gap-2">

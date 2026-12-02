@@ -1,3 +1,5 @@
+import { BAND_POINTS, RUBRIC_CRITERION_IDS, isTooShortToAssess, maxWritingScore, scoreBands } from '../../../server/src/shared/writingRubric';
+export { BAND_POINTS, countWords, isTooShortToAssess, maxWritingScore, scoreBands } from '../../../server/src/shared/writingRubric';
 import type {
   DelfLevel, RubricBand, RubricCriterionId, SpeakingCriterionId, SpeakingEvaluation, WritingEvaluation,
 } from '../../types/exam';
@@ -18,38 +20,35 @@ export interface RubricCriterion<Id extends string = RubricCriterionId> {
   atLevel: string;
 }
 
-export const RUBRIC_CRITERIA: RubricCriterion[] = [
-  {
-    id: 'task',
+const WRITING_DESCRIPTORS: Record<RubricCriterionId, Omit<RubricCriterion, 'id'>> = {
+  task: {
     labelFr: 'Réalisation de la tâche',
     labelEn: 'Task completion',
     atLevel: 'Does what the task asks: every requested point is covered, in the requested format.',
   },
-  {
-    id: 'coherence',
+  coherence: {
     labelFr: 'Cohérence et cohésion',
     labelEn: 'Coherence and cohesion',
     atLevel: 'Ideas follow a clear order and are linked with connectors; punctuation and layout help the reader.',
   },
-  {
-    id: 'sociolinguistic',
+  sociolinguistic: {
     labelFr: 'Adéquation sociolinguistique',
     labelEn: 'Register and politeness',
     atLevel: 'Greetings, sign-off and tu/vous suit the reader and the situation.',
   },
-  {
-    id: 'lexicon',
+  lexicon: {
     labelFr: 'Lexique',
     labelEn: 'Vocabulary and spelling',
     atLevel: 'Vocabulary is broad enough for the topic, varied, and mostly spelled correctly.',
   },
-  {
-    id: 'morphosyntax',
+  morphosyntax: {
     labelFr: 'Morphosyntaxe',
     labelEn: 'Grammar',
     atLevel: 'Sentence structures, agreements and tenses are controlled for the level.',
   },
-];
+};
+
+export const RUBRIC_CRITERIA: RubricCriterion[] = RUBRIC_CRITERION_IDS.map(id => ({ id, ...WRITING_DESCRIPTORS[id] }));
 
 export const BAND_LABELS: Record<RubricBand, string> = {
   0: 'Not answered / insufficient',
@@ -58,35 +57,10 @@ export const BAND_LABELS: Record<RubricBand, string> = {
   3: 'Above the level',
 };
 
-export const BAND_POINTS: Record<DelfLevel, [number, number, number, number]> = {
-  a1: [0, 0.5, 2, 3],
-  a2: [0, 0.5, 1.5, 2.5],
-  b1: [0, 1, 3, 5],
-  b2: [0, 1, 3, 5],
-};
-
 export function bandLabel(level: DelfLevel, band: RubricBand): string {
   if (band === 2) return `${level.toUpperCase()}`;
   if (band === 3) return `${level.toUpperCase()}+`;
   return BAND_LABELS[band];
-}
-
-export function maxWritingScore(level: DelfLevel): number {
-  return BAND_POINTS[level][3] * RUBRIC_CRITERIA.length;
-}
-
-/** DELF counts a word as anything between two spaces: "c'est" is one word, "a-t-il" is one word. */
-export function countWords(text: string): number {
-  return text.split(/\s+/).filter(token => /[\p{L}\p{N}]/u.test(token)).length;
-}
-
-/** Under half the expected length there is not enough to assess, and the grid gives 0 throughout. */
-export function isTooShortToAssess(wordCount: number, minWords: number): boolean {
-  return wordCount < minWords / 2;
-}
-
-export function scoreBands(level: DelfLevel, bands: Record<RubricCriterionId, RubricBand>): number {
-  return RUBRIC_CRITERIA.reduce((sum, c) => sum + BAND_POINTS[level][bands[c.id]], 0);
 }
 
 export function clampBand(value: unknown): RubricBand {
@@ -105,7 +79,7 @@ export function buildEvaluation(
 ): WritingEvaluation {
   const tooShort = isTooShortToAssess(wordCount, minWords);
   const bands = Object.fromEntries(
-    RUBRIC_CRITERIA.map(c => [c.id, tooShort ? 0 : clampBand(rawBands[c.id])]),
+    RUBRIC_CRITERION_IDS.map(id => [id, tooShort ? 0 : clampBand(rawBands[id])]),
   ) as Record<RubricCriterionId, RubricBand>;
   return {
     source,

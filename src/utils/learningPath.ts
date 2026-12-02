@@ -111,7 +111,7 @@ export function buildPath({
       if (locked || completed.has(lesson.id) || testedOut.has(unit.id)) continue;
       const m = meta[lesson.id];
       const weight = personalized && m ? Math.max(...goals.map(g => m.goalWeight[g])) : 1;
-      const deprioritizeBasics = profile?.priorLevel === 'some' && unit.isPreA1;
+      const deprioritizeBasics = profile?.priorLevel === 'some' && unit.level === 'pre-a1';
       pending.set(lesson.id, {
         unit,
         lesson,

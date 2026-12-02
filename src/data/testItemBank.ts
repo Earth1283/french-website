@@ -37,16 +37,16 @@ function buildDerivedItems(): TestItem[] {
   for (const unit of UNITS) {
     const total = unit.lessons.length;
     unit.lessons.forEach((lesson, lessonIndexInUnit) => {
-      lesson.exercises.forEach((exercise, exerciseIndex) => {
+      lesson.exercises.forEach(exercise => {
         items.push({
-          id: `lesson-${lesson.id}-${exerciseIndex}`,
+          id: `lesson-${lesson.id}-${exercise.id}`,
           type: exercise.type,
           a: 1.0,
           b: estimateSeedDifficulty(unit, lessonIndexInUnit, total, exercise.type),
           topic: unit.id,
           cefr: getUnitCEFR(unit),
           source: 'lesson',
-          sourceRef: { lessonId: lesson.id, exerciseIndex },
+          sourceRef: { lessonId: lesson.id, exerciseId: exercise.id },
         });
       });
     });
@@ -81,7 +81,8 @@ export function resolveTestItemExercise(item: TestItem): Exercise {
   if (item.sourceRef) {
     for (const unit of UNITS) {
       const lesson = unit.lessons.find(l => l.id === item.sourceRef!.lessonId);
-      if (lesson) return lesson.exercises[item.sourceRef!.exerciseIndex];
+      const exercise = lesson?.exercises.find(ex => ex.id === item.sourceRef!.exerciseId);
+      if (exercise) return exercise;
     }
   }
 

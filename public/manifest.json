@@ -2,33 +2,38 @@
   "name": "Bonjour Survival",
   "short_name": "Bonjour",
   "description": "Learn practical French fast. Funny, modern, and actually useful if you find yourself in France.",
-  "start_url": "/french-website/#/learn",
+  "start_url": "./#/learn",
   "display": "standalone",
   "background_color": "#FAF7F0",
   "theme_color": "#E63946",
   "orientation": "portrait-primary",
   "lang": "en",
-  "categories": ["education", "lifestyle"],
+  "categories": [
+    "education",
+    "lifestyle"
+  ],
   "icons": [
     {
-      "src": "/french-website/icon-192.png",
+      "src": "icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
     },
     {
-      "src": "/french-website/icon-512.png",
+      "src": "icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
     }
   ],
+  "scope": "./",
   "screenshots": [
     {
-      "src": "/french-website/og-image.png",
+      "src": "og-image.png",
       "sizes": "1200x630",
       "type": "image/png",
-      "label": "Bonjour Survival home screen"
+      "form_factor": "wide",
+      "label": "Bonjour Survival learning dashboard"
     }
   ]
 }

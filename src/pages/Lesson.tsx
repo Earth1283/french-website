@@ -4,7 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { TAP_TRANSITION, STEP_FORWARD } from '../utils/motion';
 import { ArrowRight, ChevronLeft, ChevronRight, Bookmark, BookOpen, Sparkles } from 'lucide-react';
 import { UNITS } from '../data/units';
-import { getDeepLessonPages } from '../content/deepLessons';
+import { getDeepLessonPages, hasDeepLesson, type MarkdownPage } from '../content/deepLessons';
 import { hasInteractive } from '../interactive/registry';
 import { useProgressStore } from '../stores/progressStore';
 import { useNotebookStore } from '../stores/notebookStore';
@@ -25,8 +25,10 @@ type Phase = 'intro' | 'read' | 'explore' | 'flashcards' | 'exercises' | 'comple
 interface SavedProgress {
   phase: Phase;
   cardIndex: number;
+  cardId?: string;
   queuePos: number;
-  queue: number[];
+  firstPassLength?: number;
+  queue: (string | number)[];
   sceneIndex?: number;
 }
 
@@ -54,12 +56,22 @@ export function Lesson() {
 
   const saved = loadSavedProgress(lessonId);
   const [phase, setPhase] = useState<Phase>(() => saved?.phase ?? 'intro');
-  const [cardIndex, setCardIndex] = useState(() => saved?.cardIndex ?? 0);
+  const [cardIndex, setCardIndex] = useState(() => Math.max(0, lesson?.vocab.findIndex(card => card.id === (saved?.cardId ?? String(saved?.cardIndex))) ?? 0));
   const [flipped, setFlipped] = useState(false);
-  const [queue, setQueue] = useState<number[]>(() => saved?.queue ?? lesson?.exercises.map((_, i) => i) ?? []);
-  const [queuePos, setQueuePos] = useState(() => saved?.queuePos ?? 0);
-  const exerciseIndex = queue[queuePos] ?? 0;
-  const firstPassLength = lesson?.exercises.length ?? 0;
+  const [initialQueue] = useState(() => {
+    const ids = lesson?.exercises.map(exercise => exercise.id) ?? [];
+    const savedIds = saved?.queue.map(String);
+    if (!savedIds?.length || !savedIds.every(id => ids.includes(id))) return { ids, position: 0, firstPassLength: ids.length };
+    return {
+      ids: savedIds,
+      position: Math.max(0, Math.min(saved?.queuePos ?? 0, savedIds.length - 1)),
+      firstPassLength: saved?.firstPassLength ?? new Set(savedIds).size,
+    };
+  });
+  const [queue, setQueue] = useState(initialQueue.ids);
+  const [queuePos, setQueuePos] = useState(initialQueue.position);
+  const [firstPassLength, setFirstPassLength] = useState(initialQueue.firstPassLength);
+  const exercise = lesson?.exercises.find(item => item.id === queue[queuePos]);
   const isRetry = queuePos >= firstPassLength;
   const [sceneIndex, setSceneIndex] = useState(() => saved?.sceneIndex ?? 0);
   const [keyboardSelect, setKeyboardSelect] = useState<number | null>(null);
@@ -74,8 +86,19 @@ export function Lesson() {
       sessionStorage.removeItem(`lesson-progress-${lessonId}`);
       return;
     }
-    sessionStorage.setItem(`lesson-progress-${lessonId}`, JSON.stringify({ phase, cardIndex, queuePos, queue, sceneIndex }));
-  }, [lessonId, phase, cardIndex, queuePos, queue, sceneIndex]);
+    sessionStorage.setItem(`lesson-progress-${lessonId}`, JSON.stringify({ phase, cardIndex, cardId: lesson?.vocab[cardIndex]?.id, queuePos, queue, firstPassLength, sceneIndex }));
+  }, [lessonId, lesson, phase, cardIndex, queuePos, queue, firstPassLength, sceneIndex]);
+
+  const [reading, setReading] = useState<{ lessonId: string; pages: MarkdownPage[] | null }>();
+  useEffect(() => {
+    if (phase !== 'read' || !unit || !lesson) return;
+    let active = true;
+    getDeepLessonPages(unit.slug, lesson.id).then(
+      pages => { if (active) setReading({ lessonId: lesson.id, pages }); },
+      () => { if (active) setReading({ lessonId: lesson.id, pages: null }); },
+    );
+    return () => { active = false; };
+  }, [phase, unit, lesson]);
 
   const isBookmarked = lesson ? bookmarkedLessons.includes(lesson.id) : false;
 
@@ -114,7 +137,7 @@ export function Lesson() {
       }
 
       if (phase === 'exercises') {
-        const ex = lesson.exercises[exerciseIndex];
+        const ex = exercise;
         if (ex?.type === 'multiple-choice') {
           const n = parseInt(e.key);
           if (!isNaN(n) && n >= 1 && n <= (ex.options?.length ?? 0)) {
@@ -125,7 +148,7 @@ export function Lesson() {
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [phase, cardIndex, exerciseIndex, lesson]);
+  }, [phase, cardIndex, exercise, lesson]);
 
   useEffect(() => {
     window.scrollTo({ top: 0 });
@@ -142,7 +165,7 @@ export function Lesson() {
 
   const nextLessonIndex = unit.lessons.findIndex(l => l.id === lessonId) + 1;
   const nextLesson = nextLessonIndex < unit.lessons.length ? unit.lessons[nextLessonIndex] : undefined;
-  const deepPages = getDeepLessonPages(unit.slug, lesson.id);
+  const hasReading = hasDeepLesson(unit.slug, lesson.id);
   const interactive = hasInteractive(lesson.id);
 
   const handleFinish = () => {
@@ -161,8 +184,9 @@ export function Lesson() {
     setPhase('flashcards');
     setCardIndex(0);
     setFlipped(false);
-    setQueue(lesson!.exercises.map((_, i) => i));
+    setQueue(lesson!.exercises.map(exercise => exercise.id));
     setQueuePos(0);
+    setFirstPassLength(lesson!.exercises.length);
     setFirstTryCorrect(0);
     setNewlyCompleted(false);
     setNewBadges([]);
@@ -204,13 +228,13 @@ export function Lesson() {
 
           <div className="flex items-center justify-center gap-2 flex-wrap">
             {interactive && <span className="chip"><Sparkles size={12} /> Interactive lesson</span>}
-            {deepPages && !interactive && <span className="chip"><BookOpen size={12} /> Full lesson available</span>}
+            {hasReading && !interactive && <span className="chip"><BookOpen size={12} /> Full lesson available</span>}
             <span className="chip">📖 {lesson.vocab.length} vocab items</span>
             <span className="chip">✏️ {lesson.exercises.length} exercises</span>
             <span className="xp-badge text-sm px-3 py-1.5">+{lesson.xpReward} XP</span>
           </div>
 
-          {interactive || deepPages ? (
+          {interactive || hasReading ? (
             <div className="space-y-3 max-w-xs mx-auto">
               {interactive ? (
                 <Button size="lg" onClick={() => setPhase('explore')} className="w-full">
@@ -267,7 +291,8 @@ export function Lesson() {
     );
   }
 
-  if (phase === 'read' && deepPages) {
+  if (phase === 'read') {
+    const deepPages = reading?.lessonId === lesson.id ? reading.pages : undefined;
     return (
       <div className="max-w-xl mx-auto px-4 py-6">
         <div className="flex items-center gap-3 mb-6">
@@ -281,12 +306,22 @@ export function Lesson() {
           </Link>
           <p className="text-sm font-semibold text-primary flex-1 truncate">{lesson.title}</p>
         </div>
-        <DeepLessonReader
-          pages={deepPages}
-          accentColor={unit.color}
-          completeLabel="Start Flashcards"
-          onComplete={() => setPhase('flashcards')}
-        />
+        {deepPages ? (
+          <DeepLessonReader
+            pages={deepPages}
+            accentColor={unit.color}
+            completeLabel="Start Flashcards"
+            onComplete={() => setPhase('flashcards')}
+          />
+        ) : hasReading && deepPages === undefined ? (
+          <p role="status" className="text-muted">Loading the lesson…</p>
+        ) : (
+          <div className="space-y-3">
+            <p role="status" className="text-muted">The reading could not be loaded.</p>
+            <Button onClick={() => { setReading(undefined); setPhase('intro'); }}>Back to lesson</Button>
+            <Button variant="secondary" onClick={() => setPhase('flashcards')}>Start Flashcards</Button>
+          </div>
+        )}
       </div>
     );
   }
@@ -412,17 +447,18 @@ export function Lesson() {
             )}
 
             {(() => {
-              const ex = lesson.exercises[exerciseIndex];
+              const ex = exercise;
+              if (!ex) return null;
               const advance = (requeue: boolean) => {
                 const length = queue.length + (requeue ? 1 : 0);
-                if (requeue) setQueue(q => [...q, exerciseIndex]);
+                if (requeue) setQueue(q => [...q, ex.id]);
                 if (queuePos < length - 1) setQueuePos(p => p + 1);
                 else handleFinish();
               };
 
               const captureCorrect = () => {
                 if (!isRetry) {
-                  recordExercise(lesson.id, exerciseIndex, true);
+                  recordExercise(lesson.id, ex.id, true);
                   setFirstTryCorrect(c => c + 1);
                 }
                 advance(false);
@@ -430,9 +466,9 @@ export function Lesson() {
 
               const captureWrong = (answerGiven?: string) => {
                 if (!isRetry) {
-                  recordExercise(lesson.id, exerciseIndex, false);
+                  recordExercise(lesson.id, ex.id, false);
                   useNotebookStore.getState().recordMistake({
-                    id: `lesson:${lesson.id}:${exerciseIndex}`, source: 'lesson', sourceTitle: lesson.title,
+                    id: `lesson:${lesson.id}:${ex.id}`, source: 'lesson', sourceTitle: lesson.title,
                     sourceHref: `/unit/${unit.slug}/lesson/${lesson.id}`, prompt: ex.prompt,
                     original: answerGiven ?? '', corrected: ex.answer, explanation: ex.explanation ?? '', exercise: ex,
                   });

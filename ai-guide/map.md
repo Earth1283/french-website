@@ -34,7 +34,8 @@ src/
   pages/               One file per route; classroom/ and exam/ subfolders
   components/          Grouped by feature (lesson/, home/, exam/, classroom/, ambient/, ui/ ...)
   data/
-    units.ts           THE unit list + level flags; imports every lessons/*.ts
+    unitCatalog.ts     Unit metadata, level, and ordered lesson IDs
+    units.ts           Joins the catalog with content from lessons/*.ts
     lessons/*.ts       Vocab + exercises per unit (one file per unit)
     lessonMeta.ts      CEFR / skills / prereqs / goal weights per lesson id
     testItems/*.ts     Hand-authored adaptive-test items (some topics aren't units)

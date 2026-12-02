@@ -42,7 +42,7 @@ Consequences:
 
 - `src/hooks/useSpeechInput.ts` wraps the browser's `SpeechRecognition` (Chrome, Edge and Safari only). Other browsers fall back to typing.
 - `src/utils/spokenAnswer.ts` grades what was *said*. It knows homophones (*parle/parles/parlent*) and normalizes numbers, prices and times the way recognizers spell them. Its tests are `src/utils/spokenAnswer.test.ts`. Grow those with any change.
-- `src/utils/fuzzy.ts` (`checkAnswer`) grades typed answers as `correct | accent | typo | wrong`. It has an accent-minimal-pair list (`a/à`, `ou/où`…) where a missing accent is wrong, not a typo. **It is mirrored on the server**: see [classroom-server.md](classroom-server.md#mirrored-code).
+- `src/utils/fuzzy.ts` (`checkAnswer`) grades typed answers as `correct | accent | typo | wrong`. It has an accent-minimal-pair list (`a/à`, `ou/où`…) where a missing accent is wrong, not a typo. Both apps use the same implementation. See [classroom-server.md](classroom-server.md#shared-grading).
 
 ## The demo recorder (`demo/`, git-ignored)
 

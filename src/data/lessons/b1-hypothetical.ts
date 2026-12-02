@@ -8,7 +8,7 @@ export const b1HypotheticalLessons: Lesson[] = [
     xpReward: 35,
     vocab: [
       {
-        french: 'être → je serai',
+        id: '0', french: 'être → je serai',
         english: 'to be → I will be',
         pronunciation: 'ʒə səʁe',
         example: 'Je serai en retard.',
@@ -16,28 +16,28 @@ export const b1HypotheticalLessons: Lesson[] = [
         funnyNote: 'Futur simple always uses six fixed endings — -ai, -as, -a, -ons, -ez, -ont — glued onto a stem. Regular verbs use the infinitive as the stem (parler → parlerai); irregulars like être just swap in a different stem and keep the same endings.',
       },
       {
-        french: 'avoir → j\'aurai',
+        id: '1', french: 'avoir → j\'aurai',
         english: 'to have → I will have',
         pronunciation: 'ʒoʁe',
         example: 'J\'aurai trente ans en mai.',
         exampleTranslation: 'I will turn thirty in May.',
       },
       {
-        french: 'aller → j\'irai',
+        id: '2', french: 'aller → j\'irai',
         english: 'to go → I will go',
         pronunciation: 'ʒiʁe',
         example: 'J\'irai à la boulangerie après le travail.',
         exampleTranslation: 'I\'ll go to the bakery after work.',
       },
       {
-        french: 'faire → je ferai',
+        id: '3', french: 'faire → je ferai',
         english: 'to do/make → I will do/make',
         pronunciation: 'ʒə fəʁe',
         example: 'Je ferai la vaisselle ce soir.',
         exampleTranslation: 'I\'ll do the dishes tonight.',
       },
       {
-        french: 'pouvoir → je pourrai',
+        id: '4', french: 'pouvoir → je pourrai',
         english: 'to be able to → I will be able to',
         pronunciation: 'ʒə puʁʁe',
         example: 'Je pourrai t\'aider demain.',
@@ -45,18 +45,18 @@ export const b1HypotheticalLessons: Lesson[] = [
         funnyNote: 'Pouvoir, venir, vouloir, devoir, savoir and voir all get similar irregular stems: pourr-, viendr-, voudr-, devr-, saur-, verr-. Learn them as a block — they show up constantly in real speech.',
       },
       {
-        french: 'Quand tu arriveras, appelle-moi.',
+        id: '5', french: 'Quand tu arriveras, appelle-moi.',
         english: 'When you arrive, call me.',
         pronunciation: 'kɑ̃ ty aʁivʁa apɛl mwa',
         funnyNote: 'English says "when you arrive" — present tense, even though arriving is still in the future. French refuses: if the event hasn\'t happened yet, quand takes the futur simple. Quand tu arriveras, never quand tu arrives.',
       },
       {
-        french: 'je vais manger / je mangerai',
+        id: '6', french: 'je vais manger / je mangerai',
         english: 'I\'m going to eat / I will eat',
         pronunciation: 'ʒə vɛ mɑ̃ʒe / ʒə mɑ̃ʒʁe',
       },
       {
-        french: 'Dès qu\'il arrivera, on partira.',
+        id: '7', french: 'Dès qu\'il arrivera, on partira.',
         english: 'As soon as he arrives, we\'ll leave.',
         pronunciation: 'dɛ kil aʁivʁa ɔ̃ paʁtiʁa',
         funnyNote: 'Same trap as quand: dès que, aussitôt que, and tant que all pull the futur simple when the event is still ahead of you. Dès qu\'il arrivera — never dès qu\'il arrive, if he hasn\'t arrived yet.',
@@ -64,28 +64,28 @@ export const b1HypotheticalLessons: Lesson[] = [
     ],
     exercises: [
       {
-        type: 'multiple-choice',
+        id: '0', type: 'multiple-choice',
         prompt: 'Which is the correct futur simple of "être" for "tu"?',
         answer: 'tu seras',
         options: ['tu seras', 'tu étais', 'tu es', 'tu serais'],
         explanation: "Être takes the irregular stem ser- with the standard futur endings, so tu seras. Étais is imparfait, est is présent and serais is conditionnel, so none is the future.",
       },
       {
-        type: 'fill-blank',
+        id: '1', type: 'fill-blank',
         prompt: 'Nous ___ le temps demain. (We will have time tomorrow)',
         answer: 'aurons',
         hint: 'Futur simple of avoir, nous form — irregular stem aur-',
         explanation: "Avoir in the futur simple uses the stem aur- plus the nous ending -ons: aurons. The aur- stem is the one worth memorizing.",
       },
       {
-        type: 'translation',
+        id: '2', type: 'translation',
         prompt: 'When you arrive, call me. (Use the futur simple after quand.)',
         answer: 'Quand tu arriveras, appelle-moi',
         hint: 'quand + futur simple of arriver, then the imperative appelle-moi',
         explanation: "Quand takes the futur simple when the event has not happened yet, even though English uses the present. Appelle-moi is the imperative, with moi attached by a hyphen.",
       },
       {
-        type: 'multiple-choice',
+        id: '3', type: 'multiple-choice',
         prompt: 'Which sentence correctly translates "When I am big, I\'ll be a doctor"?',
         answer: 'Quand je serai grand, je serai médecin',
         options: [
@@ -97,14 +97,14 @@ export const b1HypotheticalLessons: Lesson[] = [
         explanation: "Both clauses take the futur simple, since becoming big and becoming a doctor are still ahead. Quand je suis would keep the time in the present.",
       },
       {
-        type: 'fill-blank',
+        id: '4', type: 'fill-blank',
         prompt: 'Dès que tu ___ (finir), appelle-moi. (As soon as you finish, call me)',
         answer: 'finiras',
         hint: 'Futur simple of finir after dès que — the event hasn\'t happened yet',
         explanation: "Dès que takes the futur simple when the event is still ahead, so finir becomes finiras. The présent finis would be wrong here.",
       },
       {
-        type: 'translation',
+        id: '5', type: 'translation',
         prompt: 'I will go to Paris next year. (Use the futur simple.)',
         answer: 'J\'irai à Paris l\'année prochaine',
         hint: 'aller → j\'irai, + à (mind the accent) + l\'année prochaine',
@@ -119,7 +119,7 @@ export const b1HypotheticalLessons: Lesson[] = [
     xpReward: 35,
     vocab: [
       {
-        french: 'je voudrais',
+        id: '0', french: 'je voudrais',
         english: 'I would like',
         pronunciation: 'ʒə vudʁɛ',
         example: 'Je voudrais un café, s\'il vous plaît.',
@@ -127,14 +127,14 @@ export const b1HypotheticalLessons: Lesson[] = [
         funnyNote: 'Vouloir\'s conditional softens a demand into a request. "Je veux un café" sounds like a toddler; "je voudrais un café" sounds like an adult.',
       },
       {
-        french: 'j\'aimerais',
+        id: '1', french: 'j\'aimerais',
         english: 'I would love to / I would like to',
         pronunciation: 'ʒɛmʁɛ',
         example: 'J\'aimerais visiter le Japon un jour.',
         exampleTranslation: 'I\'d love to visit Japan someday.',
       },
       {
-        french: 'Pourriez-vous... ?',
+        id: '2', french: 'Pourriez-vous... ?',
         english: 'Could you...? (formal)',
         pronunciation: 'puʁje vu',
         example: 'Pourriez-vous répéter, s\'il vous plaît ?',
@@ -142,14 +142,14 @@ export const b1HypotheticalLessons: Lesson[] = [
         funnyNote: 'Pouvoir in the conditional, plus vous — this is about as polite as French gets. Save it for strangers, service staff, and anyone you\'re trying to impress.',
       },
       {
-        french: 'tu devrais',
+        id: '3', french: 'tu devrais',
         english: 'you should',
         pronunciation: 'ty dəvʁɛ',
         example: 'Tu devrais dormir plus.',
         exampleTranslation: 'You should sleep more.',
       },
       {
-        french: 'à ta place, je...',
+        id: '4', french: 'à ta place, je...',
         english: 'in your place, I would...',
         pronunciation: 'a ta plas ʒə',
         example: 'À ta place, je démissionnerais.',
@@ -157,14 +157,14 @@ export const b1HypotheticalLessons: Lesson[] = [
         funnyNote: 'A classic advice frame: state the hypothetical situation, then finish with a conditionnel. No "si" required — "à ta place" already implies it.',
       },
       {
-        french: 'il serait + adjectif',
+        id: '5', french: 'il serait + adjectif',
         english: 'it would be + adjective',
         pronunciation: 'il səʁɛ',
         example: 'Il serait utile de réserver à l\'avance.',
         exampleTranslation: 'It would be useful to book in advance.',
       },
       {
-        french: 'selon lui, il... (conditionnel)',
+        id: '6', french: 'selon lui, il... (conditionnel)',
         english: 'according to him, he supposedly...',
         pronunciation: 'səlɔ̃ lɥi il',
         example: 'Selon lui, la réunion serait annulée.',
@@ -172,7 +172,7 @@ export const b1HypotheticalLessons: Lesson[] = [
         funnyNote: 'French news uses the conditionnel to report unverified information. "Le président serait en visite" means "the president is reportedly visiting" — not confirmed, don\'t quote it as fact.',
       },
       {
-        french: 'j\'aurais / je serais / je ferais',
+        id: '7', french: 'j\'aurais / je serais / je ferais',
         english: 'I would have / I would be / I would do',
         pronunciation: 'ʒoʁɛ / ʒə səʁɛ / ʒə fəʁɛ',
         funnyNote: 'Same irregular stems as the futur simple (aur-, ser-, fer-...) but with imparfait endings: -ais, -ais, -ait, -ions, -iez, -aient. If you know the future stem, the conditional is free.',
@@ -180,28 +180,28 @@ export const b1HypotheticalLessons: Lesson[] = [
     ],
     exercises: [
       {
-        type: 'multiple-choice',
+        id: '0', type: 'multiple-choice',
         prompt: 'Which is the correct conditionnel of "avoir" for "tu"?',
         answer: 'tu aurais',
         options: ['tu auras', 'tu aurais', 'tu avais', 'tu aies'],
         explanation: "The conditionnel of avoir uses the stem aur- with imparfait endings: tu aurais. Auras is futur, avais is imparfait and aies is subjonctif.",
       },
       {
-        type: 'fill-blank',
+        id: '1', type: 'fill-blank',
         prompt: 'Tu ___ faire attention. (You should be careful)',
         answer: 'devrais',
         hint: 'Conditionnel of devoir, tu form',
         explanation: "Devoir in the conditionnel gives advice: tu devrais, from the stem devr- and imparfait endings. It softens an instruction into you should.",
       },
       {
-        type: 'translation',
+        id: '2', type: 'translation',
         prompt: 'I would like a coffee, please. (Use je voudrais.)',
         answer: 'Je voudrais un café, s\'il vous plaît',
         hint: 'je voudrais + un café (mind the accent) + s\'il vous plaît',
         explanation: "Vouloir in the conditionnel turns a demand into a polite request, which is why je voudrais sounds more natural than je veux. S'il vous plaît adds the politeness marker.",
       },
       {
-        type: 'multiple-choice',
+        id: '3', type: 'multiple-choice',
         prompt: 'Which sentence reports news French journalists haven\'t confirmed yet?',
         answer: 'Le président serait en visite.',
         options: [
@@ -213,14 +213,14 @@ export const b1HypotheticalLessons: Lesson[] = [
         explanation: "Serait is conditionnel and signals unverified news, which French media use for reported information. Est and sera state it as fact.",
       },
       {
-        type: 'fill-blank',
+        id: '4', type: 'fill-blank',
         prompt: '___-vous m\'aider ? (Could you help me?)',
         answer: 'Pourriez',
         hint: 'Conditionnel of pouvoir + vous, inverted for a question',
         explanation: "Pourriez is the conditionnel of pouvoir with vous, inverted for a question, making a very polite request. Pouvez would be a direct, less polite question.",
       },
       {
-        type: 'translation',
+        id: '5', type: 'translation',
         prompt: 'In your place, I would quit. (Use à ta place, je + conditionnel of démissionner.)',
         answer: 'À ta place, je démissionnerais',
         hint: 'à (mind the accent) + ta place, je + démissionnerais',
@@ -235,7 +235,7 @@ export const b1HypotheticalLessons: Lesson[] = [
     xpReward: 35,
     vocab: [
       {
-        french: 'si + présent → futur',
+        id: '0', french: 'si + présent → futur',
         english: 'if + present → future',
         pronunciation: 'si',
         example: 'Si tu viens, je serai content.',
@@ -243,7 +243,7 @@ export const b1HypotheticalLessons: Lesson[] = [
         funnyNote: 'The most common si-clause: si + présent in the "if" part, futur simple (or présent, or impératif) in the result. Never conditionnel after si — see the next entry.',
       },
       {
-        french: 'jamais de conditionnel après si',
+        id: '1', french: 'jamais de conditionnel après si',
         english: 'never conditionnel right after si',
         pronunciation: 'ʒamɛ də kɔ̃disjɔnɛl apʁɛ si',
         example: 'Si j\'avais de l\'argent...',
@@ -251,21 +251,21 @@ export const b1HypotheticalLessons: Lesson[] = [
         funnyNote: 'This is THE trap. "Si j\'aurais" is one of the most common mistakes English speakers make — French never puts a conditionnel directly after si meaning "if". Présent or imparfait only.',
       },
       {
-        french: 'si + imparfait → conditionnel',
+        id: '2', french: 'si + imparfait → conditionnel',
         english: 'if + imperfect → conditional',
         pronunciation: 'si',
         example: 'Si j\'avais de l\'argent, je voyagerais.',
         exampleTranslation: 'If I had money, I would travel.',
       },
       {
-        french: 'si + présent → impératif',
+        id: '3', french: 'si + présent → impératif',
         english: 'if + present → command',
         pronunciation: 'si',
         example: 'Si tu as faim, mange quelque chose.',
         exampleTranslation: 'If you\'re hungry, eat something.',
       },
       {
-        french: 'même si + indicatif',
+        id: '4', french: 'même si + indicatif',
         english: 'even if + indicative',
         pronunciation: 'mɛm si',
         example: 'Même si tu pars tôt, tu seras en retard.',
@@ -273,7 +273,7 @@ export const b1HypotheticalLessons: Lesson[] = [
         funnyNote: 'Même si always takes the indicatif (présent, futur, imparfait...), never the subjonctif — unlike bien que, which demands the subjonctif. Easy to mix up once you\'ve met bien que.',
       },
       {
-        french: 'Si j\'étais toi...',
+        id: '5', french: 'Si j\'étais toi...',
         english: 'If I were you...',
         pronunciation: 'si ʒetɛ twa',
         example: 'Si j\'étais toi, j\'accepterais l\'offre.',
@@ -281,7 +281,7 @@ export const b1HypotheticalLessons: Lesson[] = [
         funnyNote: 'Interchangeable with "à ta place" for giving advice. "Étais" here is just the imparfait of être — French doesn\'t have a separate subjunctive-like "were" form the way English does.',
       },
       {
-        french: 'Si seulement...',
+        id: '6', french: 'Si seulement...',
         english: 'If only...',
         pronunciation: 'si sœlmɑ̃',
         example: 'Si seulement j\'avais du temps !',
@@ -291,7 +291,7 @@ export const b1HypotheticalLessons: Lesson[] = [
     ],
     exercises: [
       {
-        type: 'multiple-choice',
+        id: '0', type: 'multiple-choice',
         prompt: 'Which sentence is correct?',
         answer: 'Si j\'avais de l\'argent, je voyagerais.',
         options: [
@@ -303,35 +303,35 @@ export const b1HypotheticalLessons: Lesson[] = [
         explanation: "Si plus imparfait in the if-clause pairs with a conditionnel in the result, so avais and voyagerais go together. Si j'aurais is the forbidden conditionnel right after si.",
       },
       {
-        type: 'fill-blank',
+        id: '1', type: 'fill-blank',
         prompt: 'Si tu ___ faim, mange quelque chose. (If you\'re hungry, eat something)',
         answer: 'as',
         hint: 'Présent of avoir, tu form — si + présent here',
         explanation: "Si plus présent in the if-clause pairs with an impératif in the result. Tu as is the présent of avoir, so the form takes the subject tu.",
       },
       {
-        type: 'translation',
+        id: '2', type: 'translation',
         prompt: 'If it rains, we will stay home. (Use si + présent + futur simple.)',
         answer: 'S\'il pleut, nous resterons à la maison',
         hint: 's\'il pleut + nous resterons + à (mind the accent) + la maison',
         explanation: "Si plus présent (pleut) pairs with the futur simple (resterons) for a likely future. S'il is the elided form before il.",
       },
       {
-        type: 'multiple-choice',
+        id: '3', type: 'multiple-choice',
         prompt: 'Which mood follows "même si"?',
         answer: 'L\'indicatif',
         options: ['Le subjonctif', 'Le conditionnel', 'L\'indicatif', 'L\'impératif'],
         explanation: "Même si always takes the indicatif, présent, futur or imparfait, never the subjonctif. Bien que is the connector that demands the subjonctif.",
       },
       {
-        type: 'fill-blank',
+        id: '4', type: 'fill-blank',
         prompt: 'Si j\'___ le temps, je t\'appellerais. (If I had time, I would call you)',
         answer: 'avais',
         hint: 'Imparfait of avoir — si + imparfait triggers the conditionnel in the result',
         explanation: "Si plus imparfait sets up the conditionnel in the result, je t'appellerais. Avais is the imparfait of avoir, the form required in the if-clause.",
       },
       {
-        type: 'translation',
+        id: '5', type: 'translation',
         prompt: 'If I were rich, I would travel. (Use si + imparfait + conditionnel.)',
         answer: 'Si j\'étais riche, je voyagerais',
         hint: 'si + imparfait of être + conditionnel of voyager',

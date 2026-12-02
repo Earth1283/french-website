@@ -34,10 +34,12 @@ export interface Lesson {
   id: string;
   title: string;
   subtitle: string;
-  vocab: VocabItem[];
-  exercises: Exercise[];
+  vocab: (VocabItem & { id: string })[];
+  exercises: (Exercise & { id: string })[];
   xpReward: number;
 }
+
+export type UnitLevel = 'pre-a1' | 'a1' | 'a1-a2' | 'a2' | 'a2-b1' | 'b1' | 'b2';
 
 export interface Unit {
   id: string;
@@ -49,13 +51,7 @@ export interface Unit {
   color: string;
   accentColor: string;
   lessons: Lesson[];
-  isPreA1?: boolean;
-  isA1: boolean;
-  isA1A2?: boolean;
-  isBeyondA1: boolean;
-  isBridge?: boolean;
-  isB1?: boolean;
-  isB2?: boolean;
+  level: UnitLevel;
 }
 
 export interface ConversationTurn {
@@ -96,7 +92,7 @@ export interface TestItem {
   topic: string;
   cefr: CEFRBand;
   source: 'lesson' | 'authored';
-  sourceRef?: { lessonId: string; exerciseIndex: number };
+  sourceRef?: { lessonId: string; exerciseId: string };
   prompt?: string;
   answer?: string;
   options?: string[];

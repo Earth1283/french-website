@@ -15,23 +15,22 @@ export type { MarkdownPage };
 // A lesson with no matching folder simply has no deep-dive content — the
 // flashcard/exercise flow works exactly as before.
 const rawFiles = import.meta.glob('/src/content/lessons/*/*/*.md', {
-  eager: true,
   query: '?raw',
   import: 'default',
-}) as Record<string, string>;
+}) as Record<string, () => Promise<string>>;
 
 const PATH_PATTERN = /\/src\/content\/lessons\/([^/]+)\/([^/]+)\/([^/]+)\.md$/;
 
-const index = new Map<string, Map<string, { filename: string; raw: string }[]>>();
+const index = new Map<string, Map<string, { filename: string; load: () => Promise<string> }[]>>();
 
-for (const [path, raw] of Object.entries(rawFiles)) {
+for (const [path, load] of Object.entries(rawFiles)) {
   const match = path.match(PATH_PATTERN);
   if (!match) continue;
   const [, unitSlug, lessonId, filename] = match;
   if (!index.has(unitSlug)) index.set(unitSlug, new Map());
   const byLesson = index.get(unitSlug)!;
   if (!byLesson.has(lessonId)) byLesson.set(lessonId, []);
-  byLesson.get(lessonId)!.push({ filename, raw });
+  byLesson.get(lessonId)!.push({ filename, load });
 }
 
 for (const byLesson of index.values()) {
@@ -40,10 +39,10 @@ for (const byLesson of index.values()) {
   }
 }
 
-export function getDeepLessonPages(unitSlug: string, lessonId: string): MarkdownPage[] | null {
+export async function getDeepLessonPages(unitSlug: string, lessonId: string): Promise<MarkdownPage[] | null> {
   const files = index.get(unitSlug)?.get(lessonId);
   if (!files || files.length === 0) return null;
-  return files.map((f) => parseMarkdownPage(f.raw));
+  return Promise.all(files.map(async file => parseMarkdownPage(await file.load())));
 }
 
 export function hasDeepLesson(unitSlug: string, lessonId: string): boolean {

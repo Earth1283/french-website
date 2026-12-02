@@ -11,15 +11,14 @@ For configuration details and troubleshooting beyond this walkthrough, see
 
 - A computer that can stay on while your students are using it — your
   laptop, a spare desktop, or a small home server. Nothing fancy required.
-- [Node.js](https://nodejs.org) installed on that computer (free).
+- [Node.js](https://nodejs.org) 22 installed on that computer (free).
 - About 10 minutes.
 
 ## Step 1 — Install Node.js
 
-- **macOS / Windows:** download the LTS installer from
+- **macOS / Windows:** download the Node 22 installer from
   [nodejs.org](https://nodejs.org) and run it.
-- **Linux:** use your package manager, e.g. `sudo apt install nodejs npm`
-  (Debian/Ubuntu).
+- **Linux:** install Node 22 using your Node version manager or a package source that provides Node 22.
 
 Confirm it worked:
 
@@ -27,7 +26,7 @@ Confirm it worked:
 node -v
 ```
 
-You should see a version number (18 or higher works).
+You should see a version beginning with `v22.`. The server’s SQLite dependency uses a native binary built for this runtime.
 
 ## Step 2 — Get the code
 

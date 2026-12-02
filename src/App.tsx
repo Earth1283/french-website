@@ -81,7 +81,6 @@ const IDLE_PRELOAD_ORDER = [
   loadReview,
   loadProfile,
   loadConversation,
-  loadAdaptiveTest,
   loadExamHub,
   loadSettings,
   loadClassesHome,

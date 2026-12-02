@@ -9,7 +9,7 @@ State as of 2026-10-22:
 | Server | `cd server && npm test` | **102 passed**, about 45 s | **Node 22**, see [classroom-server.md](classroom-server.md#node-version-use-22) |
 | E2E | `npm run e2e` | not run in this audit | both dev servers, so Node 22 for the server |
 
-**CI runs the typecheck and both unit suites** (`.github/workflows/deploy.yml`, `test` job, gating the deploy). It does not run Playwright e2e.
+**CI runs the typecheck, both unit suites, and the Chromium suite** in the `test` job of `.github/workflows/deploy.yml`.
 
 ## What the frontend tests cover
 
@@ -24,7 +24,7 @@ The node environment prints `ExperimentalWarning: localStorage is not availableâ
 
 ## E2E (Playwright)
 
-- `playwright.config.ts` boots `npm run dev` (5173) **and** `npm run dev` in `server/` (https 8443), both with `reuseExistingServer: true`. Start them yourself under the right Node, and Playwright will reuse them.
+- Playwright builds and serves the production frontend on port 5173. It starts a separate classroom server with a temporary data directory on HTTPS port 8443.
 - Specs: `lesson-loop`, `speaking`, `interactive` and `classroom`.
 - `speaking.spec.ts` stubs `SpeechRecognition`, seeds stores via `localStorage.setItem`, and routes the Gemini interactions endpoint to a silent WAV. Copy this pattern and **never let e2e reach Google**.
 - `lesson-loop.spec.ts` hardcodes `food-1`'s exercise order and option text. Editing that lesson breaks it.

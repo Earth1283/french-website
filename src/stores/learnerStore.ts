@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { ExerciseStat, LearnerProfile } from '../types';
-import { exerciseKey } from '../utils/mastery';
+import { lessonItemKey } from '../utils/srs';
 
 interface LearnerStore {
   profile: LearnerProfile | null;
@@ -10,7 +10,7 @@ interface LearnerStore {
   setProfile: (profile: LearnerProfile) => void;
   clearProfile: () => void;
   dismissPersonalizePrompt: () => void;
-  recordExercise: (lessonId: string, exerciseIndex: number, correct: boolean) => void;
+  recordExercise: (lessonId: string, exerciseId: string, correct: boolean) => void;
   resetExerciseStats: () => void;
 }
 
@@ -27,8 +27,8 @@ export const useLearnerStore = create<LearnerStore>()(
 
       dismissPersonalizePrompt: () => set({ personalizePromptDismissed: true }),
 
-      recordExercise: (lessonId, exerciseIndex, correct) => set(s => {
-        const key = exerciseKey(lessonId, exerciseIndex);
+      recordExercise: (lessonId, exerciseId, correct) => set(s => {
+        const key = lessonItemKey(lessonId, exerciseId);
         const prev = s.exerciseStats[key] ?? { attempts: 0, correct: 0, lastCorrect: false };
         return {
           exerciseStats: {

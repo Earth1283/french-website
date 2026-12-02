@@ -72,9 +72,9 @@ export function UnitDetail() {
             <div className="flex-1">
               <div className="flex flex-wrap items-center gap-2 mb-1">
                 <h1 className="text-2xl font-bold text-primary">{unit.title}</h1>
-                {unit.isA1 && <span className="a1-tag">A1</span>}
+                {unit.level === 'a1' && <span className="a1-tag">A1</span>}
                 <AdvancedLevelTag unit={unit} size="md" />
-                {unit.isBeyondA1 && (
+                {unit.level === 'a2' && (
                   <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold bg-purple-100 text-purple-700 dark:bg-purple-600 dark:text-white">
                     Bonus
                   </span>

@@ -2,33 +2,26 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+    <link rel="icon" type="image/svg+xml" href="%BASE_URL%favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Bonjour Survival — French for the Suddenly Teleported</title>
     <meta name="description" content="Learn practical French fast. Funny, modern, and actually useful if you find yourself in France." />
 
-    <!-- Canonical -->
-    <link rel="canonical" href="https://earth1283.github.io/french-website/" />
-
     <!-- Open Graph -->
     <meta property="og:type" content="website" />
-    <meta property="og:url" content="https://earth1283.github.io/french-website/" />
     <meta property="og:title" content="Bonjour Survival — French for the Suddenly Teleported" />
-    <meta property="og:description" content="Learn practical French fast. 21 units, spaced repetition, AI conversation practice — funny and actually useful if you find yourself in France." />
-    <meta property="og:image" content="https://earth1283.github.io/french-website/og-image.png" />
+    <meta property="og:description" content="Learn practical French fast. 32 units, spaced repetition, AI conversation practice — funny and actually useful if you find yourself in France." />
     <meta property="og:locale" content="en_US" />
     <meta property="og:site_name" content="Bonjour Survival" />
 
     <!-- Twitter / X Card -->
-    <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="Bonjour Survival — French for the Suddenly Teleported" />
-    <meta name="twitter:description" content="Learn practical French fast. 21 units, spaced repetition, AI conversation practice — funny and actually useful." />
-    <meta name="twitter:image" content="https://earth1283.github.io/french-website/og-image.png" />
+    <meta name="twitter:description" content="Learn practical French fast. 32 units, spaced repetition, AI conversation practice — funny and actually useful." />
 
     <!-- PWA / Theme -->
     <meta name="theme-color" content="#E63946" />
-    <link rel="manifest" href="/french-website/manifest.json" />
-    <link rel="apple-touch-icon" href="/french-website/apple-touch-icon.png" />
+    <link rel="manifest" href="%BASE_URL%manifest.json" />
+    <link rel="apple-touch-icon" href="%BASE_URL%apple-touch-icon.png" />
 
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -74,7 +67,7 @@
       #boot-fill {
         height: 100%;
         border-radius: 9999px;
-        width: 5%;
+        width: 35%;
         transition: width 0.5s cubic-bezier(0.25, 1, 0.5, 1);
       }
 
@@ -102,7 +95,7 @@
         var boot = document.getElementById('boot');
         var fill = document.getElementById('boot-fill');
         var statusEl = document.getElementById('boot-status');
-        var pct = 5;
+        var pct = 35;
 
         // Read stored preferences so the loading screen matches the user's theme
         var stored = {};
@@ -121,33 +114,6 @@
             fill.style.width = pct + '%';
           }
           if (msg) statusEl.textContent = msg;
-        }
-
-        // Chunk names → progress milestones (weights ≈ gzip sizes)
-        var STEPS = [
-          { key: 'rolldown-runtime', label: 'Initialising runtime…',   pct: 10 },
-          { key: 'react-vendor',     label: 'Loading React…',          pct: 45 },
-          { key: 'motion',           label: 'Loading animations…',     pct: 75 },
-          { key: 'ui-',              label: 'Loading UI layer…',       pct: 83 },
-          { key: 'index-',           label: 'Wiring app together…',    pct: 94 },
-        ];
-        var seen = {};
-
-        if (window.PerformanceObserver) {
-          try {
-            var obs = new PerformanceObserver(function (list) {
-              list.getEntries().forEach(function (e) {
-                var url = e.name;
-                STEPS.forEach(function (step) {
-                  if (!seen[step.key] && url.indexOf(step.key) !== -1) {
-                    seen[step.key] = true;
-                    advance(step.pct, step.label);
-                  }
-                });
-              });
-            });
-            obs.observe({ type: 'resource', buffered: true });
-          } catch (_) {}
         }
 
         // Called by React on first mount

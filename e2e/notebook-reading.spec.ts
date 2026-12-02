@@ -155,3 +155,43 @@ test('legacy mocks retain their optional reading score and older backups still r
   await expect(page.getByText('/ 100')).toBeVisible();
   await expect(page.getByText(/Admis —/)).toBeVisible();
 });
+
+test('invalid backups leave existing progress and notebook state intact', async ({ page }) => {
+  await page.goto(`/#/exam/reading/${doc.id}`);
+  await page.getByRole('button', { name: 'Begin reading' }).click();
+  await page.getByRole('button', { name: /Submit answers/ }).click();
+  await page.getByRole('link', { name: /Review missed answers/ }).click();
+  await expect(page.getByRole('article')).toHaveCount(doc.questions.length);
+  await page.goto('/#/settings');
+
+  const before = await page.evaluate(() => localStorage.getItem('french-notebook'));
+  const input = page.locator('input[type=file]');
+  for (const backup of [{}, { version: 999, completedLessons: [] }, {
+    version: 5, completedLessons: [], notebook: { mistakes: [], historyImported: true },
+    examPrep: { readingResults: [null] },
+  }]) {
+    await input.setInputFiles({
+      name: 'invalid-progress.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify(backup)),
+    });
+    await expect(page.getByText('Invalid file', { exact: false })).toBeVisible();
+    expect(await page.evaluate(() => localStorage.getItem('french-notebook'))).toBe(before);
+    await input.setInputFiles([]);
+  }
+  await page.goto('/#/notebook');
+  await expect(page.getByRole('article')).toHaveCount(doc.questions.length);
+});
+
+test('a legacy unversioned backup restores progress', async ({ page }) => {
+  await page.goto('/#/settings');
+  const backup = { completedLessons: ['food-1'], xp: 20, streak: 1, exportedAt: '2026-01-01T00:00:00.000Z' };
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'legacy-progress.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(backup)),
+  });
+  await expect(page.getByText('✓ Progress restored successfully.')).toBeVisible();
+  const progress = await page.evaluate(() => JSON.parse(localStorage.getItem('french-progress')!).state);
+  expect(progress).toMatchObject({ completedLessons: ['food-1'], xp: 20, streak: 1, daysPracticed: 1 });
+});

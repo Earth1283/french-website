@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { exerciseKey, getFixUps, isUnitTestedOut, lessonMastery, type MasteryEvidence } from './mastery';
-import { vocabKey } from './srs';
+import { getFixUps, isUnitTestedOut, lessonMastery, type MasteryEvidence } from './mastery';
+import { lessonItemKey } from './srs';
 import { UNITS } from '../data/units';
 import type { ExerciseStat, TestResult } from '../types';
 
@@ -8,7 +8,7 @@ const grammar = UNITS.find(u => u.id === 'grammar')!;
 const [gender, etreAvoir] = grammar.lessons;
 
 function statsFor(lessonId: string, count: number, stat: ExerciseStat): Record<string, ExerciseStat> {
-  return Object.fromEntries(Array.from({ length: count }, (_, i) => [exerciseKey(lessonId, i), stat]));
+  return Object.fromEntries(Array.from({ length: count }, (_, i) => [lessonItemKey(lessonId, String(i)), stat]));
 }
 
 const missed: ExerciseStat = { attempts: 1, correct: 0, lastCorrect: false };
@@ -33,7 +33,7 @@ describe('lessonMastery', () => {
   });
 
   it('counts struggling flashcards and placement-test misses', () => {
-    const srsData = { [vocabKey(gender.id, 0)]: { interval: 1, ease: 1.3, nextReview: '2026-09-18', reps: 0 } };
+    const srsData = { [lessonItemKey(gender.id, gender.vocab[0].id)]: { interval: 1, ease: 1.3, nextReview: '2026-09-18', reps: 0 } };
     const latestTest = {
       theta: 0, se: 1, topicBreakdown: {},
       responses: [{ itemId: `lesson-${gender.id}-0`, topic: 'grammar', correct: false, thetaAtTime: 0, a: 1, b: 0 }],
@@ -56,13 +56,13 @@ describe('getFixUps', () => {
   it('leaves alone a lesson learned well and reviewed on schedule', () => {
     const today = '2026-10-16';
     const fresh = { interval: 1, ease: 2.5, nextReview: '2026-10-17', reps: 1, lapses: 0 };
-    const srsData = Object.fromEntries(gender.vocab.map((_, i) => [vocabKey(gender.id, i), fresh]));
+    const srsData = Object.fromEntries(gender.vocab.map(item => [lessonItemKey(gender.id, item.id), fresh]));
     expect(getFixUps([gender.id], { exerciseStats: {}, srsData, today }, noPrereqs)).toEqual([]);
   });
 
   it('says cards are fading rather than blaming a placement test nobody took', () => {
     const stale = { interval: 3, ease: 2.5, nextReview: '2026-01-01', reps: 2, lapses: 0 };
-    const srsData = Object.fromEntries(gender.vocab.map((_, i) => [vocabKey(gender.id, i), stale]));
+    const srsData = Object.fromEntries(gender.vocab.map(item => [lessonItemKey(gender.id, item.id), stale]));
     const [fixUp] = getFixUps([gender.id], { exerciseStats: {}, srsData, today: '2026-10-16' }, noPrereqs);
     expect(fixUp.reason).toMatch(/overdue/i);
   });

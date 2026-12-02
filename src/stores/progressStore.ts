@@ -1,10 +1,10 @@
+import { getUnitCEFR } from '../data/unitDifficulty';
 import { useNotebookStore } from './notebookStore';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import type { ProgressState, Unit } from '../types';
-import { UNITS, A1_UNIT_IDS } from '../data/units';
+import type { ProgressState } from '../types';
+import { UNIT_CATALOG, A1_UNIT_IDS, type UnitCatalogEntry } from '../data/unitCatalog';
 import { defaultCard, updateCard } from '../utils/srs';
-import { buildReviewSession } from '../utils/reviewQueue';
 import { computeNewStreak, todayString } from '../utils/streak';
 
 const countDay = (s: ProgressState) => s.daysPracticed + (s.lastStudiedDate === todayString() ? 0 : 1);
@@ -26,7 +26,6 @@ interface ProgressStore extends ProgressState {
   resetOnboarding: () => void;
   toggleBookmark: (lessonId: string) => void;
   updateSRS: (key: string, correct: boolean) => void;
-  getDueReviewCount: () => number;
   getLessonProgress: (unitSlug: string) => number;
   isUnit12Unlocked: () => boolean;
   isA1Complete: () => boolean;
@@ -81,8 +80,8 @@ export const useProgressStore = create<ProgressStore>()(
         const addBadge = (id: string) => { if (!newBadges.includes(id)) newBadges.push(id); };
 
         // Check unit completion badges
-        const completedUnitIds = UNITS.filter(u =>
-          u.lessons.every(l => newCompleted.includes(l.id))
+        const completedUnitIds = UNIT_CATALOG.filter(u =>
+          u.lessonIds.every(id => newCompleted.includes(id))
         ).map(u => u.id);
 
         if (completedUnitIds.includes('food')) addBadge('croissant-rookie');
@@ -90,12 +89,12 @@ export const useProgressStore = create<ProgressStore>()(
         if (completedUnitIds.includes('false-friends')) addBadge('false-friend-spotter');
         if (completedUnitIds.includes('medical')) addBadge('first-aid');
         if (completedUnitIds.length >= 5) addBadge('polyglot-apprentice');
-        const completesTier = (inTier: (u: Unit) => boolean) =>
-          UNITS.filter(inTier).every(u => completedUnitIds.includes(u.id));
-        if (completesTier(u => !u.isBridge && !u.isB1 && !u.isB2)) addBadge('certified-parisien');
-        if (completesTier(u => !!u.isBridge)) addBadge('bridge-builder');
-        if (completesTier(u => !!u.isB1)) addBadge('independent-user');
-        if (completesTier(u => !!u.isB2)) addBadge('confident-user');
+        const completesTier = (inTier: (u: UnitCatalogEntry) => boolean) =>
+          UNIT_CATALOG.filter(inTier).every(u => completedUnitIds.includes(u.id));
+        if (completesTier(u => getUnitCEFR(u) !== 'b1' && getUnitCEFR(u) !== 'b2')) addBadge('certified-parisien');
+        if (completesTier(u => u.level === 'a2-b1')) addBadge('bridge-builder');
+        if (completesTier(u => u.level === 'b1')) addBadge('independent-user');
+        if (completesTier(u => u.level === 'b2')) addBadge('confident-user');
 
         const a1Done = A1_UNIT_IDS.every(uid => completedUnitIds.includes(uid));
         if (a1Done) addBadge('a1-certified');
@@ -170,24 +169,19 @@ export const useProgressStore = create<ProgressStore>()(
         set({ srsData: { ...s.srsData, [key]: updateCard(existing, correct) } });
       },
 
-      getDueReviewCount: () => {
-        const s = get();
-        return buildReviewSession(s.completedLessons, s.srsData, undefined, useNotebookStore.getState().mistakes).items.length;
-      },
-
       getLessonProgress: (unitSlug) => {
         const state = get();
-        const unit = UNITS.find(u => u.slug === unitSlug);
+        const unit = UNIT_CATALOG.find(u => u.slug === unitSlug);
         if (!unit) return 0;
-        const done = unit.lessons.filter(l => state.completedLessons.includes(l.id)).length;
-        return Math.round((done / unit.lessons.length) * 100);
+        const done = unit.lessonIds.filter(id => state.completedLessons.includes(id)).length;
+        return Math.round((done / unit.lessonIds.length) * 100);
       },
 
       isUnit12Unlocked: () => {
         const state = get();
         if (state.unit12Mode === 'full-freedom') return true;
-        const completedUnits = UNITS.filter(u =>
-          u.id !== 'slang' && u.lessons.every(l => state.completedLessons.includes(l.id))
+        const completedUnits = UNIT_CATALOG.filter(u =>
+          u.id !== 'slang' && u.lessonIds.every(id => state.completedLessons.includes(id))
         );
         return completedUnits.length >= 2;
       },
@@ -195,14 +189,14 @@ export const useProgressStore = create<ProgressStore>()(
       isA1Complete: () => {
         const state = get();
         return A1_UNIT_IDS.every(uid => {
-          const unit = UNITS.find(u => u.id === uid);
-          return unit ? unit.lessons.every(l => state.completedLessons.includes(l.id)) : false;
+          const unit = UNIT_CATALOG.find(u => u.id === uid);
+          return unit ? unit.lessonIds.every(id => state.completedLessons.includes(id)) : false;
         });
       },
 
       getCompletedUnits: () => {
         const state = get();
-        return UNITS.filter(u => u.lessons.every(l => state.completedLessons.includes(l.id))).length;
+        return UNIT_CATALOG.filter(u => u.lessonIds.every(id => state.completedLessons.includes(id))).length;
       },
 
       getTotalXP: () => get().xp,

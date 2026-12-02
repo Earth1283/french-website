@@ -17,7 +17,7 @@ export function OnboardingModal({ open }: OnboardingModalProps) {
   const [step, setStep] = useState<'welcome' | 'personalize'>('welcome');
 
   return (
-    <Modal open={open} closeable={false}>
+    <Modal open={open} label="Welcome to Bonjour Survival" closeable={false}>
       {step === 'personalize' ? (
         <motion.div
           key="personalize"

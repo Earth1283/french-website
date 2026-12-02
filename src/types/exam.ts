@@ -1,7 +1,7 @@
+import type { DelfLevel, RubricBand, RubricCriterionId } from '../../server/src/shared/writingRubric';
+export type { DelfLevel, RubricBand, RubricCriterionId } from '../../server/src/shared/writingRubric';
 // DELF-style exam practice: listening, reading, writing and speaking. The content is original, written
 // to the task formats of the current DELF tout public papers.
-
-export type DelfLevel = 'a1' | 'a2' | 'b1' | 'b2';
 
 export interface ListeningLine {
   /** Omit for a single-voice document (announcement, voicemail, radio segment). */
@@ -66,10 +66,6 @@ export interface WritingTask {
   modelAnswer: string;
 }
 
-export type RubricCriterionId = 'task' | 'coherence' | 'sociolinguistic' | 'lexicon' | 'morphosyntax';
-
-/** 0 = not answered/insufficient, 1 = below level, 2 = at level, 3 = above (A2+, B1+…). */
-export type RubricBand = 0 | 1 | 2 | 3;
 
 export interface WritingCorrection {
   original: string;

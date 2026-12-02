@@ -8,8 +8,8 @@ const readLessons = UNITS.flatMap(unit =>
 );
 
 describe('built-in deep lesson curriculum', () => {
-  it.each(readLessons)('%s/%s has four substantial reading chapters', (unitSlug, lessonId) => {
-    const pages = getDeepLessonPages(unitSlug, lessonId);
+  it.each(readLessons)('%s/%s has four substantial reading chapters', async (unitSlug, lessonId) => {
+    const pages = await getDeepLessonPages(unitSlug, lessonId);
     expect(pages).toHaveLength(4);
 
     for (const page of pages ?? []) {

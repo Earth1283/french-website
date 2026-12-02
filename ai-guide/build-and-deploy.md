@@ -2,41 +2,25 @@
 
 ## Deploy = push to `main`
 
-`.github/workflows/deploy.yml` runs `npm ci && npm run build` on every push to `main` and force-pushes `dist/` to `gh-pages` (served at `https://earth1283.github.io/french-website/`). A `test` job (typecheck, frontend tests, server build and tests on Node 22) must pass first, and the same job runs on pull requests without deploying. There is no `npm run deploy` script.
+`.github/workflows/deploy.yml` runs `npm ci && npm run build` on every push to `main` and force-pushes `dist/` to `gh-pages` (served at `https://earth1283.github.io/french-website/`). A `test` job (typecheck, frontend tests, server build and tests, and Chromium tests on Node 22) must pass first, and the same job runs on pull requests without deploying. There is no `npm run deploy` script.
 
 `VITE_UNSPLASH_ACCESS_KEY` comes from a repo secret, and is optional because backdrops fall back to gradients. Any `VITE_*` var is baked into the public bundle, so never put a secret behind that prefix.
 
-## The `/french-website/` base path
+## Base path and offline startup
 
-`vite.config.ts` sets `base: '/french-website/'` only for non-Tauri builds. But these files **hardcode** the prefix regardless:
+Set `SITE_BASE_PATH` for web builds and previews served beneath a directory. The Pages workflow sets it to `/french-website/`. HTML links and worker registration read the Vite base, and the manifest and service worker resolve assets relative to their own location. Tauri uses the root.
 
-| File | Hardcoded |
-|---|---|
-| `src/main.tsx` | `serviceWorker.register('/french-website/sw.js')` (skipped in dev and Tauri) |
-| `public/sw.js` | precache URLs and the offline fallback `/french-website/index.html` |
-| `public/manifest.json` | `start_url`, icons, screenshots |
-| `index.html` | `<link rel="manifest">`, `apple-touch-icon` |
+The build emits `sw.js` from `service-worker.js` and the generated bundle. It precaches the HTML shell and the scripts and styles required by the landing and Learn routes. It caches additional same-origin assets when requested. A new build gets a new cache. The manifest’s installation icons and dashboard screenshot live in `public/`. Set `SITE_ORIGIN` to emit absolute canonical and social preview URLs.
 
-If the site ever moves (custom domain, different repo name), all of these need changing. Use `import.meta.env.BASE_URL` in TS where possible.
+## Boot screen
 
-## PWA leftovers
-
-- `manifest.json` references `icon-192.png`, `icon-512.png` and `og-image.png`, and `index.html` references `apple-touch-icon.png`. **None of these exist in `public/`**, so they 404. Only `favicon.svg` exists.
-- `sw.js` is hand-written (no Workbox). It's network-first for navigations and cache-first for fingerprinted assets, and the cache name `bonjour-survival-v1` is never bumped. Assets are hashed, so this mostly works. If you change caching behaviour, bump the version suffix so old caches are purged.
-
-## The boot screen
-
-`index.html` contains an inline loading screen that:
-
-1. Reads `localStorage['french-progress']` for dark mode and accent (see [state.md](state.md)).
-2. Advances a progress bar by watching resource loads whose URLs contain `rolldown-runtime`, `react-vendor`, `motion`, `ui-` or `index-`. These must match Vite 8 / rolldown output and the `manualChunks` names in `vite.config.ts`. Rename a chunk and the bar stalls.
-3. Waits for React to call `window.__bootReady()` (in `App.tsx`) to fade out.
+`index.html` reads the persisted dark mode and accent before React renders. React calls `window.__bootReady()` to dismiss the boot screen once the shell mounts.
 
 ## Vite config oddities
 
 - `server.allowedHosts: ['mc5.leapmotorintl.com']` is the owner's remote dev host. Leave it alone.
 - `strictPort: true` on 5173 exists because Tauri's dev webview points at that exact port. If 5173 is busy, `npm run dev` fails instead of moving.
-- `manualChunks` splits react, motion, ui (lucide + zustand) and charts (recharts + d3).
+- Route imports keep charts out of the entry bundle. The landing recommendation and reading chapters each load separately.
 
 ## Committed build artefacts
 

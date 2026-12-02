@@ -1,13 +1,13 @@
 import type { Unit } from '../../types';
 
 const ADVANCED_TAGS = [
-  { flag: 'isBridge', label: 'A2→B1', className: 'bg-sky-100 text-sky-700 dark:bg-sky-900/40 dark:text-sky-300' },
-  { flag: 'isB1', label: 'B1', className: 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300' },
-  { flag: 'isB2', label: 'B2', className: 'bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300' },
+  { level: 'a2-b1', label: 'A2→B1', className: 'bg-sky-100 text-sky-700 dark:bg-sky-900/40 dark:text-sky-300' },
+  { level: 'b1', label: 'B1', className: 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300' },
+  { level: 'b2', label: 'B2', className: 'bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300' },
 ] as const;
 
 export function AdvancedLevelTag({ unit, size = 'sm' }: { unit: Unit; size?: 'sm' | 'md' }) {
-  const tag = ADVANCED_TAGS.find(t => unit[t.flag]);
+  const tag = ADVANCED_TAGS.find(t => unit.level === t.level);
   if (!tag) return null;
   const text = size === 'sm' ? 'text-[0.68rem]' : 'text-xs';
   return (

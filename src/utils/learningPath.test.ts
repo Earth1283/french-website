@@ -2,13 +2,13 @@ import { describe, it, expect } from 'vitest';
 import { buildPath, daysBetween, type PathInput } from './learningPath';
 import type { LearnerProfile, LessonMeta, TestResult, Unit } from '../types';
 
-function unit(id: string, lessonCount: number, level: Partial<Pick<Unit, 'isPreA1' | 'isA1' | 'isBeyondA1' | 'isB2'>> = { isA1: true }): Unit {
+function unit(id: string, lessonCount: number, level: Unit['level'] = 'a1'): Unit {
   return {
     id, slug: id, title: id, emoji: '', tagline: id, funnyDescription: '', color: '', accentColor: '',
-    isA1: false, isBeyondA1: false, ...level,
+    level,
     lessons: Array.from({ length: lessonCount }, (_, i) => ({
       id: `${id}-${i + 1}`, title: `${id} ${i + 1}`, subtitle: '', xpReward: 10, vocab: [],
-      exercises: [{ type: 'fill-blank' as const, prompt: '', answer: '' }],
+      exercises: [{ id: '0', type: 'fill-blank' as const, prompt: '', answer: '' }],
     })),
   };
 }
@@ -20,7 +20,7 @@ function tagged(trip: number, fun: number, prereqs: string[] = []): LessonMeta {
   };
 }
 
-const UNITS = [unit('basics', 1, { isPreA1: true }), unit('food', 2), unit('cinema', 1, { isBeyondA1: true })];
+const UNITS = [unit('basics', 1, 'pre-a1'), unit('food', 2), unit('cinema', 1, 'a2')];
 const META: Record<string, LessonMeta> = {
   'basics-1': tagged(1, 1),
   'food-1': tagged(3, 1),
@@ -104,14 +104,14 @@ describe('buildPath', () => {
   });
 
   it('keeps a high-priority lesson waiting until easier relevant lessons are within one band', () => {
-    const units = [...UNITS, unit('debate', 1, { isB2: true })];
+    const units = [...UNITS, unit('debate', 1, 'b2')];
     const overrides = { ...META, 'debate-1': { ...tagged(3, 0), cefr: 'b2' as const } };
     const order = ids({ profile: profile({ goals: ['trip'] }), units, meta: overrides });
     expect(order.indexOf('debate-1')).toBeGreaterThan(order.indexOf('food-2'));
   });
 
   it('leaves the locked slang unit out', () => {
-    const units = [...UNITS, unit('slang', 1, { isBeyondA1: true })];
+    const units = [...UNITS, unit('slang', 1, 'a2')];
     expect(ids({ units, unit12Unlocked: false })).not.toContain('slang-1');
     expect(ids({ units, unit12Unlocked: true })).toContain('slang-1');
   });
