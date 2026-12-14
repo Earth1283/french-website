@@ -2,7 +2,7 @@ import { lazy, Suspense } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { TAP_TRANSITION } from '../../utils/motion';
-import { Timer, BookOpen, MessageSquare, Play, ArrowRight } from 'lucide-react';
+import { Timer, BookOpen, MessageSquare, Play, ArrowRight, GraduationCap } from 'lucide-react';
 import { useProgressStore } from '../../stores/progressStore';
 
 const NextLessonLink = lazy(() => import('./NextLessonLink'));
@@ -52,6 +52,11 @@ export function Launcher() {
         <motion.div whileTap={{ scale: 0.94 }} transition={TAP_TRANSITION}>
           <Link to="/converse" className={glassPill}>
             <MessageSquare size={15} /> Converse
+          </Link>
+        </motion.div>
+        <motion.div whileTap={{ scale: 0.94 }} transition={TAP_TRANSITION}>
+          <Link to="/classes" className={glassPill}>
+            <GraduationCap size={15} /> Classes
           </Link>
         </motion.div>
         <motion.div whileTap={{ scale: 0.94 }} transition={TAP_TRANSITION}>

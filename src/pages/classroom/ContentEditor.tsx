@@ -68,7 +68,15 @@ function blankPage(): string {
 export function ContentEditor() {
   const { contentId } = useParams<{ contentId: string }>();
   const navigate = useNavigate();
-  const fromBank = (useLocation().state as { bankQuestions?: BankQuestion[]; kind?: ContentKind } | null) ?? null;
+  const navState = (useLocation().state as {
+    bankQuestions?: BankQuestion[];
+    kind?: ContentKind;
+    from?: string;
+    fromLabel?: string;
+  } | null) ?? null;
+  const fromBank = navState;
+  const backTo = navState?.from ?? '/classes/content';
+  const backLabel = navState?.fromLabel ?? 'Content Library';
   const isEditing = !!contentId;
 
   const [kind, setKind] = useState<ContentKind>(fromBank?.kind ?? 'lesson');
@@ -251,7 +259,7 @@ export function ContentEditor() {
       } else {
         await classroomApi.post('/api/teacher/content', { title: title.trim(), subtitle: subtitle.trim(), body });
       }
-      navigate(-1);
+      navigate(backTo);
     } catch (e) {
       setError(e instanceof ClassroomApiError && e.status === 400 ? `Could not save: ${e.message}` : 'Could not save this content.');
     } finally {
@@ -363,11 +371,11 @@ export function ContentEditor() {
     <div className="max-w-2xl mx-auto px-4 py-8 space-y-6">
       <div>
         <Link
-          to="/classes"
+          to={backTo}
           className="inline-flex items-center gap-0.5 text-sm font-medium mb-3 no-underline"
           style={{ color: 'var(--accent)' }}
         >
-          <ChevronLeft size={18} strokeWidth={2.4} className="-ml-1.5" /> Classes
+          <ChevronLeft size={18} strokeWidth={2.4} className="-ml-1.5" /> {backLabel}
         </Link>
         <h1 className="text-3xl font-bold text-primary">{isEditing ? 'Edit Content' : 'New Content'}</h1>
       </div>

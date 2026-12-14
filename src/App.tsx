@@ -8,6 +8,7 @@ import { Navbar } from './components/layout/Navbar';
 import { BottomNav } from './components/layout/BottomNav';
 import { PageTransition } from './components/layout/PageTransition';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { TeacherClassroomBar } from './components/classroom/TeacherClassroomBar';
 // Landing is the root front door — eager so it paints with no Suspense flash.
 import { Landing } from './pages/Landing';
 
@@ -193,6 +194,7 @@ function AppContent() {
         <div className="min-h-screen" style={{ backgroundColor: 'var(--bg)' }}>
           <Navbar />
           <main className={reducedGpu ? 'pb-16 sm:pb-0' : 'pb-28 sm:pb-0'}>
+            <TeacherClassroomBar />
             <AnimatedRoutes />
           </main>
           <BottomNav />

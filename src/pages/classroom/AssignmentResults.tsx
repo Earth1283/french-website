@@ -3,7 +3,7 @@ import { RubricScorecard } from '../../components/exam/RubricScorecard';
 import { Button } from '../../components/ui/Button';
 import { RUBRIC_CRITERIA } from '../../data/exam/rubric';
 import type { DelfLevel, RubricBand, RubricCriterionId } from '../../types/exam';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import { ChevronLeft, Flag, Check } from 'lucide-react';
 import { classroomApi } from '../../services/classroom';
 import { MissedQuestionsChart } from '../../components/classroom/MissedQuestionsChart';
@@ -85,6 +85,9 @@ function SubmissionReview({ submission, level, onSaved }: { submission: WritingS
 
 export function AssignmentResults() {
   const { classId, assignmentId } = useParams<{ classId: string; assignmentId: string }>();
+  const navState = (useLocation().state as { from?: string; fromLabel?: string } | null) ?? null;
+  const backTo = navState?.from ?? `/classes/${classId}?tab=assignments`;
+  const backLabel = navState?.fromLabel ?? 'Class';
   const [data, setData] = useState<ResultsResponse | null>(null);
 
   async function load() {
@@ -119,11 +122,11 @@ export function AssignmentResults() {
     <div className="max-w-2xl mx-auto px-4 py-8 space-y-6">
       <div>
         <Link
-          to={`/classes/${classId}`}
+          to={backTo}
           className="inline-flex items-center gap-0.5 text-sm font-medium mb-3 no-underline"
           style={{ color: 'var(--accent)' }}
         >
-          <ChevronLeft size={18} strokeWidth={2.4} className="-ml-1.5" /> Class
+          <ChevronLeft size={18} strokeWidth={2.4} className="-ml-1.5" /> {backLabel}
         </Link>
         <h1 className="text-3xl font-bold text-primary">{content?.title ?? 'Results'}</h1>
       </div>

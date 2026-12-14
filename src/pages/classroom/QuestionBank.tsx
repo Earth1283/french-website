@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { ChevronLeft, FilePlus2, Pencil, Plus, Trash2 } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { FilePlus2, Pencil, Plus, Trash2 } from 'lucide-react';
 import { classroomApi, ClassroomApiError } from '../../services/classroom';
 import { Button } from '../../components/ui/Button';
 import { BankQuestionList } from '../../components/classroom/BankQuestionList';
@@ -107,20 +107,15 @@ export function QuestionBank() {
 
   function makeQuiz() {
     const chosen = (questions ?? []).filter((q) => selected.has(q.id));
-    navigate('/classes/content/new', { state: { bankQuestions: chosen, kind: 'quiz' } });
+    navigate('/classes/content/new', {
+      state: { bankQuestions: chosen, kind: 'quiz', from: '/classes/bank', fromLabel: 'Question Bank' },
+    });
   }
 
   return (
     <div className="max-w-2xl mx-auto px-4 py-8 space-y-6">
       <div className="flex items-start justify-between">
         <div>
-          <Link
-            to="/classes"
-            className="inline-flex items-center gap-0.5 text-sm font-medium mb-3 no-underline"
-            style={{ color: 'var(--accent)' }}
-          >
-            <ChevronLeft size={18} strokeWidth={2.4} className="-ml-1.5" /> Classes
-          </Link>
           <h1 className="text-3xl font-bold text-primary">Question Bank</h1>
           <p className="text-sm text-secondary mt-1">
             Questions you reuse. Adding one to a quiz or article copies it, so editing those never changes the bank. Tie a

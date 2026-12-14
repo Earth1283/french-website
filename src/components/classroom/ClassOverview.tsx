@@ -12,7 +12,7 @@ function Stat({ label, value }: { label: string; value: string }) {
   );
 }
 
-export function ClassOverview({ classId, students }: { classId: string; students: StudentSummary[] }) {
+export function ClassOverview({ classId, className, students }: { classId: string; className?: string; students: StudentSummary[] }) {
   const totalPossible = students.reduce((sum, s) => sum + s.total, 0);
   if (students.length === 0 || totalPossible === 0) return null;
 
@@ -40,6 +40,7 @@ export function ClassOverview({ classId, students }: { classId: string; students
               <Link
                 key={student.id}
                 to={`/classes/${classId}/students/${student.id}`}
+                state={{ from: `/classes/${classId}?tab=overview`, fromLabel: className ?? 'Class' }}
                 className="flex items-center justify-between gap-2 py-1.5 text-sm no-underline"
               >
                 <span className="text-primary">{student.name}</span>

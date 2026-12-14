@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Moon, Sun, BookOpen, Home, User, MessageSquare, Settings, Gauge, GraduationCap } from 'lucide-react';
+import { Moon, Sun, BookOpen, Home, User, MessageSquare, Settings, Gauge, GraduationCap, Library } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { TAP_TRANSITION, NO_OVERSHOOT_SPRING } from '../../utils/motion';
 import { useProgressStore } from '../../stores/progressStore';
+import { useClassroomStore } from '../../stores/classroomStore';
 import { FrenchFlag } from '../ui/FrenchFlag';
 import { isNavActive } from '../../utils/navMatch';
 
-const NAV_ITEMS = [
+const LEARNER_NAV_ITEMS = [
   { to: '/learn', icon: Home, label: 'Home' },
   { to: '/phrasebook', icon: BookOpen, label: 'Phrases' },
   { to: '/converse', icon: MessageSquare, label: 'Converse' },
@@ -16,9 +17,18 @@ const NAV_ITEMS = [
   { to: '/profile', icon: User, label: 'Profile' },
 ];
 
+const TEACHER_NAV_ITEMS = [
+  { to: '/classes', icon: GraduationCap, label: 'Classes' },
+  { to: '/classes/content', icon: BookOpen, label: 'Content' },
+  { to: '/classes/bank', icon: Library, label: 'Bank' },
+  { to: '/learn', icon: Home, label: 'Learn' },
+];
+
 export function Navbar() {
   const { darkMode, setDarkMode, xp } = useProgressStore();
-  const hasProgressChip = xp > 0;
+  const isTeacher = useClassroomStore(s => s.role === 'teacher' && !!s.token);
+  const hasProgressChip = !isTeacher && xp > 0;
+  const navItems = isTeacher ? TEACHER_NAV_ITEMS : LEARNER_NAV_ITEMS;
   const location = useLocation();
   const [scrolled, setScrolled] = useState(false);
 
@@ -45,9 +55,9 @@ export function Navbar() {
       <div className="max-w-6xl mx-auto px-4 h-14 flex items-center justify-between gap-3">
         <motion.div whileTap={{ scale: 0.97 }} transition={TAP_TRANSITION} className="shrink-0">
           <Link
-            to="/"
-            aria-label="Bonjour Survival, back to the start screen"
-            title="Back to the start screen"
+            to={isTeacher ? '/classes' : '/'}
+            aria-label={isTeacher ? 'Bonjour Survival, back to Classes' : 'Bonjour Survival, back to the start screen'}
+            title={isTeacher ? 'Back to Classes' : 'Back to the start screen'}
             className="flex items-center gap-2 no-underline whitespace-nowrap"
           >
             <FrenchFlag size={20} className="rounded-[2px]" />
@@ -76,13 +86,13 @@ export function Navbar() {
 
           {/* Desktop nav — fluid sliding active pill */}
           <nav className="hidden sm:flex items-center gap-0.5 rounded-full p-1" style={{ backgroundColor: 'var(--bg-inset)' }}>
-            {NAV_ITEMS.map(({ to, icon: Icon, label }) => {
-              const isActive = isNavActive(location.pathname, to);
+            {navItems.map(({ to, icon: Icon, label }) => {
+              const isActive = isNavActive(location.pathname, to, { isTeacher });
               return (
                 <motion.div key={to} whileTap={{ scale: 0.97 }} transition={TAP_TRANSITION}>
                   <Link
                     to={to}
-                    className="relative flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-sm font-semibold no-underline transition-colors isolate"
+                    className="relative flex items-center gap-1.5 px-2.5 lg:px-3.5 py-1.5 rounded-full text-sm font-semibold no-underline transition-colors isolate"
                     aria-label={label}
                     title={label}
                     style={{ color: isActive ? '#fff' : 'var(--text-secondary)' }}
@@ -98,7 +108,7 @@ export function Navbar() {
                     )}
                     <span className="relative z-10 flex items-center gap-1.5">
                       <Icon size={15} strokeWidth={isActive ? 2.2 : 2} />
-                      <span className={hasProgressChip ? 'hidden xl:inline' : 'hidden lg:inline'}>{label}</span>
+                      <span className="hidden md:inline">{label}</span>
                     </span>
                   </Link>
                 </motion.div>
@@ -106,7 +116,7 @@ export function Navbar() {
             })}
           </nav>
 
-          <motion.div whileTap={{ scale: 0.97 }} transition={TAP_TRANSITION} className="hidden sm:block">
+          <motion.div whileTap={{ scale: 0.97 }} transition={TAP_TRANSITION}>
             <Link
               to="/settings"
               className="flex p-2 rounded-full transition-colors no-underline ios-press"

@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { CalendarClock, ChevronLeft, RotateCcw } from 'lucide-react';
 import { classroomApi, ClassroomApiError } from '../../services/classroom';
 import { ATTENTION_LABEL, KIND_LABEL, STATUS_LABEL, weakestKind } from '../../utils/classroomAttention';
 import { describeDue, describeLastActive, dueDateInputToIso, isoToDueDateInput } from '../../utils/classroomDates';
-import type { StudentAssignmentReport, StudentReport } from '../../types/classroom';
+import type { RosterStudent, StudentAssignmentReport, StudentReport } from '../../types/classroom';
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
@@ -20,11 +20,13 @@ const quietButton = { background: 'transparent', border: 'none' } as const;
 function AssignmentRow({
   classId,
   studentId,
+  studentName,
   report,
   onChanged,
 }: {
   classId: string;
   studentId: string;
+  studentName: string;
   report: StudentAssignmentReport;
   onChanged: () => Promise<void>;
 }) {
@@ -53,6 +55,7 @@ function AssignmentRow({
         <div className="min-w-0">
           <Link
             to={`/classes/${classId}/assignments/${report.assignmentId}/results`}
+            state={{ from: `/classes/${classId}/students/${studentId}`, fromLabel: studentName }}
             className="text-sm font-semibold text-primary no-underline truncate block"
           >
             {report.title}
@@ -124,12 +127,21 @@ function AssignmentRow({
 
 export function StudentDetail() {
   const { classId, studentId } = useParams<{ classId: string; studentId: string }>();
+  const navigate = useNavigate();
+  const navState = (useLocation().state as { from?: string; fromLabel?: string } | null) ?? null;
+  const backTo = navState?.from ?? `/classes/${classId}?tab=roster`;
+  const backLabel = navState?.fromLabel ?? 'Class';
   const [student, setStudent] = useState<StudentReport | null>(null);
+  const [roster, setRoster] = useState<RosterStudent[]>([]);
   const [error, setError] = useState<string | null>(null);
 
   async function load() {
-    const res = await classroomApi.get<{ student: StudentReport }>(`/api/teacher/classes/${classId}/students/${studentId}`);
-    setStudent(res.student);
+    const [studentRes, rosterRes] = await Promise.all([
+      classroomApi.get<{ student: StudentReport }>(`/api/teacher/classes/${classId}/students/${studentId}`),
+      classroomApi.get<{ roster: RosterStudent[] }>(`/api/teacher/classes/${classId}/roster`).catch(() => ({ roster: [] })),
+    ]);
+    setStudent(studentRes.student);
+    setRoster(rosterRes.roster);
   }
 
   useEffect(() => {
@@ -145,13 +157,34 @@ export function StudentDetail() {
   return (
     <div className="max-w-2xl mx-auto px-4 py-8 space-y-6">
       <div>
-        <Link
-          to={`/classes/${classId}`}
-          className="inline-flex items-center gap-0.5 text-sm font-medium mb-3 no-underline"
-          style={{ color: 'var(--accent)' }}
-        >
-          <ChevronLeft size={18} strokeWidth={2.4} className="-ml-1.5" /> Class
-        </Link>
+        <div className="flex items-center justify-between gap-3 mb-3">
+          <Link
+            to={backTo}
+            className="inline-flex items-center gap-0.5 text-sm font-medium no-underline"
+            style={{ color: 'var(--accent)' }}
+          >
+            <ChevronLeft size={18} strokeWidth={2.4} className="-ml-1.5" /> {backLabel}
+          </Link>
+          {roster.length > 1 && (
+            <select
+              aria-label="Switch student"
+              value={student.id}
+              onChange={(e) => {
+                const nextId = e.target.value;
+                if (nextId !== student.id) {
+                  navigate(`/classes/${classId}/students/${nextId}`, { state: navState });
+                }
+              }}
+              className="ios-input py-1 px-2.5 text-xs w-auto max-w-[14rem]"
+            >
+              {roster.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.name}
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
         <h1 className="text-3xl font-bold text-primary">{student.name}</h1>
         <p className="text-sm text-muted">
           {student.email} · {describeLastActive(student.lastActiveAt)}
@@ -197,7 +230,14 @@ export function StudentDetail() {
         <div className="inset-group">
           {student.assignments.length === 0 && <p className="p-4 text-sm text-muted">Nothing visible to students yet.</p>}
           {student.assignments.map((a) => (
-            <AssignmentRow key={a.assignmentId} classId={classId!} studentId={student.id} report={a} onChanged={load} />
+            <AssignmentRow
+              key={a.assignmentId}
+              classId={classId!}
+              studentId={student.id}
+              studentName={student.name}
+              report={a}
+              onChanged={load}
+            />
           ))}
         </div>
       </section>

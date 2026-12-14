@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { COLLAPSE } from '../../utils/motion';
-import { Plus, Users, LogOut, ChevronRight, ChevronDown, BookOpen, Archive, KeyRound, Library, UserPlus } from 'lucide-react';
+import { Plus, Users, ChevronRight, ChevronDown, Archive, UserPlus } from 'lucide-react';
 import { useClassroomStore } from '../../stores/classroomStore';
 import { classroomApi, ClassroomApiError } from '../../services/classroom';
 import { Button } from '../../components/ui/Button';
@@ -36,7 +36,7 @@ function ClassRow({ cls }: { cls: ClassInfo }) {
 }
 
 export function TeacherDashboard() {
-  const { profile, disconnect } = useClassroomStore();
+  const { profile } = useClassroomStore();
   const [classes, setClasses] = useState<ClassInfo[] | null>(null);
   const [creating, setCreating] = useState(false);
   const [nameDraft, setNameDraft] = useState('');
@@ -92,32 +92,9 @@ export function TeacherDashboard() {
 
   return (
     <div className="max-w-2xl mx-auto px-4 py-8 space-y-6">
-      <div className="flex items-start justify-between">
-        <div>
-          <h1 className="text-3xl font-bold text-primary mb-1">Your Classes</h1>
-          <p className="text-secondary text-sm">{profile?.name}</p>
-        </div>
-        <div className="flex flex-col items-end gap-1.5">
-          <Link
-            to="/classes/content"
-            className="text-xs text-muted hover:underline flex items-center gap-1 no-underline"
-          >
-            <BookOpen size={12} /> Content library
-          </Link>
-          <Link to="/classes/bank" className="text-xs text-muted hover:underline flex items-center gap-1 no-underline">
-            <Library size={12} /> Question bank
-          </Link>
-          <Link to="/classes/account" className="text-xs text-muted hover:underline flex items-center gap-1 no-underline">
-            <KeyRound size={12} /> Account
-          </Link>
-          <button
-            onClick={disconnect}
-            className="text-xs text-muted hover:underline cursor-pointer flex items-center gap-1"
-            style={{ background: 'transparent', border: 'none' }}
-          >
-            <LogOut size={12} /> Log out
-          </button>
-        </div>
+      <div>
+        <h1 className="text-3xl font-bold text-primary mb-1">Your Classes</h1>
+        <p className="text-secondary text-sm">{profile?.name}</p>
       </div>
 
       <div className="card p-4">

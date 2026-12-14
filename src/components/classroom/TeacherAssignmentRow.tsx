@@ -16,17 +16,19 @@ const ATTEMPT_CHOICES = [null, 1, 2, 3, 5];
 
 interface TeacherAssignmentRowProps {
   classId: string;
+  className?: string;
   assignment: AssignmentInfo;
   onChange: (fields: AssignmentFields) => Promise<void>;
   onRemove: () => Promise<void>;
 }
 
-export function TeacherAssignmentRow({ classId, assignment, onChange, onRemove }: TeacherAssignmentRowProps) {
+export function TeacherAssignmentRow({ classId, className, assignment, onChange, onRemove }: TeacherAssignmentRowProps) {
   const [editingDue, setEditingDue] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const hidden = !assignment.visible;
   const overdue = isOverdue(assignment.due_at);
   const resultsPath = `/classes/${classId}/assignments/${assignment.id}/results`;
+  const backState = { from: `/classes/${classId}?tab=assignments`, fromLabel: className ?? 'Class' };
 
   async function saveDueDate(dateInput: string) {
     await onChange({ dueAt: dueDateInputToIso(dateInput) });
@@ -36,7 +38,7 @@ export function TeacherAssignmentRow({ classId, assignment, onChange, onRemove }
   return (
     <div className="inset-divider">
       <div className="inset-row justify-between" style={{ borderTop: 'none', opacity: hidden ? 0.6 : 1 }}>
-        <Link to={resultsPath} className="flex items-center gap-2.5 no-underline min-w-0">
+        <Link to={resultsPath} state={backState} className="flex items-center gap-2.5 no-underline min-w-0">
           <BookOpen size={14} style={{ color: 'var(--text-muted)' }} className="flex-shrink-0" />
           <div className="min-w-0">
             <p className="text-sm font-semibold text-primary truncate">{assignment.title}</p>
@@ -55,11 +57,12 @@ export function TeacherAssignmentRow({ classId, assignment, onChange, onRemove }
           )}
         </Link>
         <div className="flex items-center gap-1 flex-shrink-0">
-          <Link to={resultsPath} aria-label="View results" className="p-1.5 rounded-full" style={{ color: 'var(--text-muted)' }}>
+          <Link to={resultsPath} state={backState} aria-label="View results" className="p-1.5 rounded-full" style={{ color: 'var(--text-muted)' }}>
             <BarChart3 size={14} />
           </Link>
           <Link
             to={`/classes/content/${assignment.content_id}/edit`}
+            state={backState}
             aria-label="Edit content"
             className="p-1.5 rounded-full"
             style={{ color: 'var(--text-muted)' }}

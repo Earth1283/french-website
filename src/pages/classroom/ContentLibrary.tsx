@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { FADE } from '../../utils/motion';
-import { ChevronLeft, Plus, Pencil, Trash2, Copy, Send } from 'lucide-react';
+import { Plus, Pencil, Trash2, Copy, Send } from 'lucide-react';
 import { classroomApi } from '../../services/classroom';
 import { useClassroomStore } from '../../stores/classroomStore';
 import { Button } from '../../components/ui/Button';
@@ -66,26 +66,12 @@ export function ContentLibrary() {
   return (
     <div className="max-w-2xl mx-auto px-4 py-8 space-y-6">
       <div className="flex items-start justify-between">
-        <div>
-          <Link
-            to="/classes"
-            className="inline-flex items-center gap-0.5 text-sm font-medium mb-3 no-underline"
-            style={{ color: 'var(--accent)' }}
-          >
-            <ChevronLeft size={18} strokeWidth={2.4} className="-ml-1.5" /> Classes
-          </Link>
-          <h1 className="text-3xl font-bold text-primary">Content Library</h1>
-        </div>
-        <div className="flex flex-col items-end gap-2">
-          <Link to="/classes/content/new">
-            <Button size="sm">
-              <Plus size={14} /> New
-            </Button>
-          </Link>
-          <Link to="/classes/bank" className="text-xs text-muted hover:underline no-underline">
-            Question bank
-          </Link>
-        </div>
+        <h1 className="text-3xl font-bold text-primary">Content Library</h1>
+        <Link to="/classes/content/new">
+          <Button size="sm">
+            <Plus size={14} /> New
+          </Button>
+        </Link>
       </div>
 
       <div className="inset-group">

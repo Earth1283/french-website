@@ -47,6 +47,7 @@ test('teacher creates a class, student joins and completes an assignment', async
 
   await page.goto(`/#/classes`);
   await page.getByText('Playwright Class').click();
+  await page.getByRole('tab', { name: /Assignments/ }).click();
   await page.getByRole('button', { name: 'Assign content' }).click();
   await page.getByRole('button', { name: /Greetings/ }).click();
   await expect(page.getByRole('link', { name: /Greetings/ })).toBeVisible();
@@ -84,15 +85,18 @@ test('teacher creates a class, student joins and completes an assignment', async
 
   await page.goto(`/#/classes`);
   await page.getByText('Playwright Class').click();
+  await page.getByRole('tab', { name: /Roster/ }).click();
   await expect(page.getByText('Playwright Student')).toBeVisible();
   await expect(page.getByText('1/1')).toBeVisible();
   await expect(page.getByText('Active today')).toBeVisible();
 
+  await page.getByRole('tab', { name: /Overview/ }).click();
   await page.getByRole('button', { name: 'New announcement' }).click();
   await page.getByPlaceholder('Title, e.g. Quiz on Friday').fill('Bring your dictionary');
   await page.getByRole('button', { name: 'Post' }).click();
   await expect(page.getByText('Bring your dictionary')).toBeVisible();
 
+  await page.getByRole('tab', { name: /Assignments/ }).click();
   await page.getByRole('button', { name: 'Set due date' }).click();
   await page.getByLabel('Due date').fill('2030-01-15');
   await expect(page.getByText(/Due Jan 15/)).toBeVisible();
