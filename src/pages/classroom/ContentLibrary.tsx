@@ -4,12 +4,14 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { FADE } from '../../utils/motion';
 import { ChevronLeft, Plus, Pencil, Trash2, Copy, Send } from 'lucide-react';
 import { classroomApi } from '../../services/classroom';
+import { useClassroomStore } from '../../stores/classroomStore';
 import { Button } from '../../components/ui/Button';
 import { Modal } from '../../components/ui/Modal';
 import { dueDateInputToIso } from '../../utils/classroomDates';
 import type { ClassInfo, ClassroomContent } from '../../types/classroom';
 
 export function ContentLibrary() {
+  const profile = useClassroomStore((s) => s.profile);
   const [content, setContent] = useState<ClassroomContent[] | null>(null);
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [assigning, setAssigning] = useState<ClassroomContent | null>(null);
@@ -97,7 +99,11 @@ export function ContentLibrary() {
           <div key={c.id} className="inset-row justify-between items-start gap-3">
             <div>
               <p className="text-sm font-semibold text-primary">{c.title}</p>
-              <p className="text-xs text-muted capitalize">{c.kind}{c.subtitle ? ` · ${c.subtitle}` : ''}</p>
+              <p className="text-xs text-muted capitalize">
+                {c.kind}
+                {c.subtitle ? ` · ${c.subtitle}` : ''}
+                {profile && c.teacher_id !== profile.id ? ' · shared' : ''}
+              </p>
             </div>
             <div className="flex items-center gap-1 flex-shrink-0">
               <button
@@ -126,41 +132,43 @@ export function ContentLibrary() {
               >
                 <Pencil size={14} />
               </Link>
-              <AnimatePresence mode="wait" initial={false}>
-                {confirmId === c.id ? (
-                  <motion.div
-                    key="confirm"
-                    {...FADE}
-                    className="flex items-center gap-1"
-                  >
-                    <button
-                      onClick={() => remove(c.id)}
-                      className="chip cursor-pointer"
-                      style={{ border: 'none', color: 'var(--danger)' }}
+              {(!profile || c.teacher_id === profile.id) && (
+                <AnimatePresence mode="wait" initial={false}>
+                  {confirmId === c.id ? (
+                    <motion.div
+                      key="confirm"
+                      {...FADE}
+                      className="flex items-center gap-1"
                     >
-                      Delete
-                    </button>
-                    <button
-                      onClick={() => setConfirmId(null)}
-                      className="text-xs text-muted hover:underline cursor-pointer"
-                      style={{ background: 'transparent', border: 'none' }}
+                      <button
+                        onClick={() => remove(c.id)}
+                        className="chip cursor-pointer"
+                        style={{ border: 'none', color: 'var(--danger)' }}
+                      >
+                        Delete
+                      </button>
+                      <button
+                        onClick={() => setConfirmId(null)}
+                        className="text-xs text-muted hover:underline cursor-pointer"
+                        style={{ background: 'transparent', border: 'none' }}
+                      >
+                        Cancel
+                      </button>
+                    </motion.div>
+                  ) : (
+                    <motion.button
+                      key="trigger"
+                      {...FADE}
+                      onClick={() => setConfirmId(c.id)}
+                      aria-label="Delete"
+                      className="p-1.5 rounded-full cursor-pointer"
+                      style={{ background: 'transparent', border: 'none', color: 'var(--text-muted)' }}
                     >
-                      Cancel
-                    </button>
-                  </motion.div>
-                ) : (
-                  <motion.button
-                    key="trigger"
-                    {...FADE}
-                    onClick={() => setConfirmId(c.id)}
-                    aria-label="Delete"
-                    className="p-1.5 rounded-full cursor-pointer"
-                    style={{ background: 'transparent', border: 'none', color: 'var(--text-muted)' }}
-                  >
-                    <Trash2 size={14} />
-                  </motion.button>
-                )}
-              </AnimatePresence>
+                      <Trash2 size={14} />
+                    </motion.button>
+                  )}
+                </AnimatePresence>
+              )}
             </div>
           </div>
         ))}

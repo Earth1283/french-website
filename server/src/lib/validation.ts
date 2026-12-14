@@ -266,3 +266,11 @@ export const createFlagSchema = z.object({
   questionIndex: z.number().int().nonnegative(),
   reason: z.string().trim().max(500).optional().default(''),
 });
+
+export const addCoTeacherSchema = z.object({
+  email,
+});
+
+export const joinClassAsTeacherSchema = z.object({
+  inviteCode: z.string().trim().min(1),
+});

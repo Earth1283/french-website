@@ -1,14 +1,29 @@
 import { randomUUID } from 'node:crypto';
-import { prepare } from '../connection.js';
+import { db, prepare } from '../connection.js';
 import { generateJoinCode } from '../../lib/joinCode.js';
+
+export type ClassRole = 'owner' | 'co_teacher';
 
 export interface ClassRow {
   id: string;
   teacher_id: string;
   name: string;
   join_code: string;
+  teacher_invite_code: string | null;
   archived_at: string | null;
   created_at: string;
+}
+
+export interface ClassWithRoleRow extends ClassRow {
+  role: ClassRole;
+}
+
+export interface ClassTeacherEntry {
+  id: string;
+  name: string;
+  email: string;
+  role: ClassRole;
+  addedAt: string;
 }
 
 export function createClass(teacherId: string, name: string): ClassRow {
@@ -18,9 +33,14 @@ export function createClass(teacherId: string, name: string): ClassRow {
   for (let attempt = 0; attempt < 10; attempt++) {
     const joinCode = generateJoinCode();
     try {
-      prepare(
-        'INSERT INTO classes (id, teacher_id, name, join_code) VALUES (?, ?, ?, ?)'
-      ).run(id, teacherId, name, joinCode);
+      db.transaction(() => {
+        prepare(
+          'INSERT INTO classes (id, teacher_id, name, join_code) VALUES (?, ?, ?, ?)'
+        ).run(id, teacherId, name, joinCode);
+        prepare(
+          "INSERT INTO class_teachers (class_id, teacher_id, role) VALUES (?, ?, 'owner')"
+        ).run(id, teacherId);
+      })();
       return getClassById(id)!;
     } catch (err) {
       if (attempt === 9) throw err;
@@ -29,9 +49,14 @@ export function createClass(teacherId: string, name: string): ClassRow {
   throw new Error('Failed to allocate a unique join code');
 }
 
-export function listClassesByTeacher(teacherId: string): ClassRow[] {
-  return prepare('SELECT * FROM classes WHERE teacher_id = ? ORDER BY created_at DESC')
-    .all(teacherId) as ClassRow[];
+export function listClassesByTeacher(teacherId: string): ClassWithRoleRow[] {
+  return prepare(
+    `SELECT c.*, ct.role
+     FROM classes c
+     JOIN class_teachers ct ON ct.class_id = c.id
+     WHERE ct.teacher_id = ?
+     ORDER BY c.created_at DESC`
+  ).all(teacherId) as ClassWithRoleRow[];
 }
 
 export function getClassById(id: string): ClassRow | undefined {
@@ -66,6 +91,60 @@ export function rotateJoinCode(id: string): ClassRow | undefined {
     }
   }
   return getClassById(id);
+}
+
+export function getTeacherClassRole(classId: string, teacherId: string): ClassRole | null {
+  const row = prepare('SELECT role FROM class_teachers WHERE class_id = ? AND teacher_id = ?').get(
+    classId,
+    teacherId
+  ) as { role: ClassRole } | undefined;
+  return row?.role ?? null;
+}
+
+export function listClassTeachers(classId: string): ClassTeacherEntry[] {
+  return prepare(
+    `SELECT t.id, t.name, t.email, ct.role, ct.added_at AS addedAt
+     FROM class_teachers ct
+     JOIN teachers t ON t.id = ct.teacher_id
+     WHERE ct.class_id = ?
+     ORDER BY CASE WHEN ct.role = 'owner' THEN 0 ELSE 1 END, ct.added_at ASC`
+  ).all(classId) as ClassTeacherEntry[];
+}
+
+export function addCoTeacher(classId: string, teacherId: string): boolean {
+  const info = prepare(
+    "INSERT OR IGNORE INTO class_teachers (class_id, teacher_id, role) VALUES (?, ?, 'co_teacher')"
+  ).run(classId, teacherId);
+  return info.changes > 0;
+}
+
+export function removeCoTeacher(classId: string, teacherId: string): boolean {
+  const info = prepare(
+    "DELETE FROM class_teachers WHERE class_id = ? AND teacher_id = ? AND role = 'co_teacher'"
+  ).run(classId, teacherId);
+  return info.changes > 0;
+}
+
+export function rotateTeacherInviteCode(id: string): ClassRow | undefined {
+  for (let attempt = 0; attempt < 10; attempt++) {
+    const inviteCode = generateJoinCode();
+    try {
+      prepare('UPDATE classes SET teacher_invite_code = ? WHERE id = ?').run(inviteCode, id);
+      return getClassById(id);
+    } catch (err) {
+      if (attempt === 9) throw err;
+    }
+  }
+  return getClassById(id);
+}
+
+export function revokeTeacherInviteCode(id: string): ClassRow | undefined {
+  prepare('UPDATE classes SET teacher_invite_code = NULL WHERE id = ?').run(id);
+  return getClassById(id);
+}
+
+export function getClassByTeacherInviteCode(inviteCode: string): ClassRow | undefined {
+  return prepare('SELECT * FROM classes WHERE teacher_invite_code = ?').get(inviteCode) as ClassRow | undefined;
 }
 
 export function listClassesForStudent(studentId: string): ClassRow[] {

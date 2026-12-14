@@ -63,11 +63,33 @@ export function hydrateContentBody(row: ContentRow): ContentBody {
 }
 
 // Excludes soft-deleted content — this is the "content library" listing.
+// Includes content created by the teacher OR assigned to a class they co-teach.
 // Historical assignments/results still resolve deleted content via
 // getContentById directly, so deleting content never breaks past attempts.
 export function listContentByTeacher(teacherId: string): ContentRow[] {
-  return prepare('SELECT * FROM content_items WHERE teacher_id = ? AND deleted_at IS NULL ORDER BY updated_at DESC')
-    .all(teacherId) as ContentRow[];
+  return prepare(
+    `SELECT DISTINCT ci.*
+     FROM content_items ci
+     LEFT JOIN assignments a ON a.content_id = ci.id
+     LEFT JOIN class_teachers ct ON ct.class_id = a.class_id AND ct.teacher_id = @teacherId
+     WHERE ci.deleted_at IS NULL
+       AND (ci.teacher_id = @teacherId OR ct.teacher_id IS NOT NULL)
+     ORDER BY ci.updated_at DESC`
+  ).all({ teacherId }) as ContentRow[];
+}
+
+export function canTeacherAccessContent(teacherId: string, contentId: string): boolean {
+  const row = prepare(
+    `SELECT 1
+     FROM content_items ci
+     LEFT JOIN assignments a ON a.content_id = ci.id
+     LEFT JOIN class_teachers ct ON ct.class_id = a.class_id AND ct.teacher_id = @teacherId
+     WHERE ci.id = @contentId
+       AND ci.deleted_at IS NULL
+       AND (ci.teacher_id = @teacherId OR ct.teacher_id IS NOT NULL)
+     LIMIT 1`
+  ).get({ teacherId, contentId });
+  return !!row;
 }
 
 export function getContentById(id: string): ContentRow | undefined {

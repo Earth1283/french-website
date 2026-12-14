@@ -18,6 +18,7 @@ import { classroomApi } from '../../services/classroom';
 import { Button } from '../../components/ui/Button';
 import { AnnouncementsManager } from '../../components/classroom/AnnouncementsManager';
 import { ClassOverview } from '../../components/classroom/ClassOverview';
+import { ClassTeachersSection } from '../../components/classroom/ClassTeachersSection';
 import { TeacherAssignmentRow, type AssignmentFields } from '../../components/classroom/TeacherAssignmentRow';
 import { ATTENTION_LABEL } from '../../utils/classroomAttention';
 import { describeLastActive, dueDateInputToIso } from '../../utils/classroomDates';
@@ -26,6 +27,7 @@ import type {
   AssignmentInfo,
   ClassInfo,
   ClassroomContent,
+  ClassTeacher,
   GradebookResponse,
   RosterStudent,
   StudentSummary,
@@ -48,6 +50,7 @@ export function ClassDetail() {
   const [duplicateName, setDuplicateName] = useState('');
   const [copyAnnouncements, setCopyAnnouncements] = useState(false);
   const [cls, setCls] = useState<ClassInfo | null>(null);
+  const [teachers, setTeachers] = useState<ClassTeacher[] | null>(null);
   const [roster, setRoster] = useState<RosterStudent[] | null>(null);
   const [assignments, setAssignments] = useState<AssignmentInfo[] | null>(null);
   const [content, setContent] = useState<ClassroomContent[] | null>(null);
@@ -65,8 +68,9 @@ export function ClassDetail() {
 
   async function load() {
     if (!classId) return;
-    const [classesRes, rosterRes, assignmentsRes, contentRes, attentionRes] = await Promise.all([
+    const [classesRes, teachersRes, rosterRes, assignmentsRes, contentRes, attentionRes] = await Promise.all([
       classroomApi.get<{ classes: ClassInfo[] }>('/api/teacher/classes'),
+      classroomApi.get<{ teachers: ClassTeacher[] }>(`/api/teacher/classes/${classId}/teachers`),
       classroomApi.get<{ roster: RosterStudent[] }>(`/api/teacher/classes/${classId}/roster`),
       classroomApi.get<{ assignments: AssignmentInfo[] }>(`/api/teacher/classes/${classId}/assignments`),
       classroomApi.get<{ content: ClassroomContent[] }>('/api/teacher/content'),
@@ -74,6 +78,7 @@ export function ClassDetail() {
     ]);
     setAttention(attentionRes.students);
     setCls(classesRes.classes.find((c) => c.id === classId) ?? null);
+    setTeachers(teachersRes.teachers);
     setRoster(rosterRes.roster);
     setAssignments(assignmentsRes.assignments);
     setContent(contentRes.content);
@@ -176,6 +181,7 @@ export function ClassDetail() {
   const attentionFor = new Map(attention.map((a) => [a.id, a.reasons]));
   const assignedContentIds = new Set(assignments?.map((a) => a.content_id));
   const availableToAssign = content?.filter((c) => !assignedContentIds.has(c.id)) ?? [];
+  const isOwner = cls?.role !== 'co_teacher';
 
   if (!cls) {
     return <div className="max-w-2xl mx-auto px-4 py-16 text-center text-muted">Loading…</div>;
@@ -215,17 +221,19 @@ export function ClassDetail() {
         ) : (
           <div className="flex items-center gap-2">
             <h1 className="text-3xl font-bold text-primary">{cls.name}</h1>
-            <button
-              onClick={() => {
-                setNameDraft(cls.name);
-                setRenaming(true);
-              }}
-              aria-label="Rename class"
-              className="p-1.5 rounded-full cursor-pointer"
-              style={{ background: 'transparent', border: 'none', color: 'var(--text-muted)' }}
-            >
-              <Pencil size={14} />
-            </button>
+            {isOwner && (
+              <button
+                onClick={() => {
+                  setNameDraft(cls.name);
+                  setRenaming(true);
+                }}
+                aria-label="Rename class"
+                className="p-1.5 rounded-full cursor-pointer"
+                style={{ background: 'transparent', border: 'none', color: 'var(--text-muted)' }}
+              >
+                <Pencil size={14} />
+              </button>
+            )}
           </div>
         )}
       </div>
@@ -246,9 +254,11 @@ export function ClassDetail() {
           <p className="text-xs text-muted flex items-center gap-2">
             <Archive size={13} /> This class is archived — students can no longer join with its code.
           </p>
-          <button onClick={() => setArchived(false)} className="chip cursor-pointer flex-shrink-0" style={{ border: 'none' }}>
-            <ArchiveRestore size={11} /> Unarchive
-          </button>
+          {isOwner && (
+            <button onClick={() => setArchived(false)} className="chip cursor-pointer flex-shrink-0" style={{ border: 'none' }}>
+              <ArchiveRestore size={11} /> Unarchive
+            </button>
+          )}
         </div>
       )}
 
@@ -265,13 +275,15 @@ export function ClassDetail() {
             {copied ? <Check size={14} /> : <Copy size={14} />} {copied ? 'Copied' : 'Copy'}
           </Button>
         </div>
-        <button
-          onClick={rotateCode}
-          className="text-xs text-muted hover:underline cursor-pointer mt-2.5 flex items-center gap-1"
-          style={{ background: 'transparent', border: 'none' }}
-        >
-          <RefreshCw size={11} /> Generate a new code (invalidates the old one)
-        </button>
+        {isOwner && (
+          <button
+            onClick={rotateCode}
+            className="text-xs text-muted hover:underline cursor-pointer mt-2.5 flex items-center gap-1"
+            style={{ background: 'transparent', border: 'none' }}
+          >
+            <RefreshCw size={11} /> Generate a new code (invalidates the old one)
+          </button>
+        )}
       </div>
 
       <section>
@@ -445,6 +457,15 @@ export function ClassDetail() {
         </div>
       </section>
 
+      <ClassTeachersSection
+        classId={cls.id}
+        isOwner={isOwner}
+        inviteCode={cls.teacher_invite_code ?? null}
+        teachers={teachers ?? []}
+        onChanged={load}
+        onLeft={() => navigate('/classes')}
+      />
+
       <section>
         {!duplicating ? (
           <button
@@ -485,7 +506,7 @@ export function ClassDetail() {
         )}
       </section>
 
-      {!cls.archived_at && (
+      {isOwner && !cls.archived_at && (
         <section>
           {!confirmArchive ? (
             <button

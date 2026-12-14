@@ -101,13 +101,25 @@ export interface ClassroomContent {
   updated_at: string;
 }
 
+export type ClassRole = 'owner' | 'co_teacher';
+
 export interface ClassInfo {
   id: string;
   teacher_id: string;
   name: string;
   join_code: string;
+  teacher_invite_code?: string | null;
+  role?: ClassRole;
   archived_at: string | null;
   created_at: string;
+}
+
+export interface ClassTeacher {
+  id: string;
+  name: string;
+  email: string;
+  role: ClassRole;
+  addedAt: string;
 }
 
 export interface AssignmentInfo {

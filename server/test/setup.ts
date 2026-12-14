@@ -32,6 +32,7 @@ export function resetDb(db: Database.Database): void {
     DELETE FROM assignments;
     DELETE FROM content_items;
     DELETE FROM enrollments;
+    DELETE FROM class_teachers;
     DELETE FROM classes;
     DELETE FROM students;
     DELETE FROM teachers;

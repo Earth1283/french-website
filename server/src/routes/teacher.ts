@@ -1,16 +1,25 @@
-import type { Request } from 'express';
+import type { Request, Response } from 'express';
 import { Router } from 'express';
 import { requireTeacher } from '../auth/middleware.js';
 import {
+  addCoTeacher,
   createClass,
   getClassById,
+  getClassByTeacherInviteCode,
   getGradebookCells,
   getRoster,
+  getTeacherClassRole,
   isEnrolled,
+  listClassTeachers,
   listClassesByTeacher,
+  removeCoTeacher,
+  revokeTeacherInviteCode,
   rotateJoinCode,
+  rotateTeacherInviteCode,
   unenrollStudent,
   updateClass,
+  type ClassRole,
+  type ClassRow,
 } from '../db/queries/classes.js';
 import {
   createAnnouncement,
@@ -20,6 +29,7 @@ import {
   updateAnnouncement,
 } from '../db/queries/announcements.js';
 import {
+  canTeacherAccessContent,
   createContent,
   deleteContent,
   getContentById,
@@ -57,9 +67,11 @@ import {
 } from '../db/queries/attempts.js';
 import { countUnresolvedFlagsByAssignment, getFlagById, listFlagsForAssignment, resolveFlag } from '../db/queries/flags.js';
 import { updateStudentPassword } from '../db/queries/students.js';
+import { getTeacherByEmail } from '../db/queries/teachers.js';
 import { hashPassword } from '../auth/hash.js';
 import { bandsToPercent, countWords } from '../lib/rubric.js';
 import {
+  addCoTeacherSchema,
   assignmentOverrideSchema,
   bankQuestionSchema,
   bulkAssignSchema,
@@ -71,6 +83,7 @@ import {
   duplicateClassSchema,
   duplicateContentSchema,
   importBankSchema,
+  joinClassAsTeacherSchema,
   resetStudentPasswordSchema,
   reviewAttemptSchema,
   updateAnnouncementSchema,
@@ -82,16 +95,36 @@ import {
 export const teacherRouter = Router();
 teacherRouter.use(requireTeacher);
 
-function ownedClass(req: Request, classId: string) {
+function accessibleClass(req: Request, classId: string): { cls: ClassRow; role: ClassRole } | null {
   const cls = getClassById(classId);
-  if (!cls || cls.teacher_id !== req.teacherId) return null;
-  return cls;
+  if (!cls) return null;
+  const role = getTeacherClassRole(classId, req.teacherId!);
+  if (!role) return null;
+  return { cls, role };
+}
+
+function requireOwnerClass(req: Request, res: Response, classId: string): ClassRow | null {
+  const access = accessibleClass(req, classId);
+  if (!access) {
+    res.status(404).json({ error: 'Class not found' });
+    return null;
+  }
+  if (access.role !== 'owner') {
+    res.status(403).json({ error: 'Only the class owner can do this' });
+    return null;
+  }
+  return access.cls;
 }
 
 function ownedContent(req: Request, contentId: string) {
   const content = getContentById(contentId);
   if (!content || content.teacher_id !== req.teacherId || content.deleted_at) return null;
   return content;
+}
+
+function accessibleContent(req: Request, contentId: string) {
+  if (!canTeacherAccessContent(req.teacherId!, contentId)) return null;
+  return getContentById(contentId) ?? null;
 }
 
 function promptsFromBody(bodyJson: string): string[] {
@@ -106,7 +139,11 @@ function promptsFromBody(bodyJson: string): string[] {
 }
 
 teacherRouter.get('/classes', (req, res) => {
-  res.json({ classes: listClassesByTeacher(req.teacherId!) });
+  const classes = listClassesByTeacher(req.teacherId!).map((c) => ({
+    ...c,
+    teacher_invite_code: c.role === 'owner' ? c.teacher_invite_code : null,
+  }));
+  res.json({ classes });
 });
 
 teacherRouter.post('/classes', (req, res) => {
@@ -116,44 +153,143 @@ teacherRouter.post('/classes', (req, res) => {
     return;
   }
   const cls = createClass(req.teacherId!, parsed.data.name);
-  res.status(201).json({ class: cls });
+  res.status(201).json({ class: { ...cls, role: 'owner' as const } });
+});
+
+teacherRouter.post('/classes/join', (req, res) => {
+  const parsed = joinClassAsTeacherSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.flatten() });
+    return;
+  }
+  const code = parsed.data.inviteCode.trim().toUpperCase();
+  const cls = getClassByTeacherInviteCode(code);
+  if (!cls) {
+    res.status(404).json({ error: 'No class matches that invite code' });
+    return;
+  }
+  if (cls.archived_at) {
+    res.status(403).json({ error: 'This class is archived and not accepting new co-teachers' });
+    return;
+  }
+  const existingRole = getTeacherClassRole(cls.id, req.teacherId!);
+  if (existingRole) {
+    res.json({
+      class: {
+        ...cls,
+        teacher_invite_code: existingRole === 'owner' ? cls.teacher_invite_code : null,
+        role: existingRole,
+      },
+      alreadyMember: true,
+    });
+    return;
+  }
+  addCoTeacher(cls.id, req.teacherId!);
+  res.status(201).json({
+    class: { ...cls, teacher_invite_code: null, role: 'co_teacher' as const },
+    alreadyMember: false,
+  });
 });
 
 teacherRouter.patch('/classes/:classId', (req, res) => {
-  const cls = ownedClass(req, req.params.classId);
-  if (!cls) {
-    res.status(404).json({ error: 'Class not found' });
-    return;
-  }
+  const cls = requireOwnerClass(req, res, req.params.classId);
+  if (!cls) return;
   const parsed = updateClassSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.flatten() });
     return;
   }
-  res.json({ class: updateClass(cls.id, parsed.data) });
+  res.json({ class: { ...updateClass(cls.id, parsed.data)!, role: 'owner' as const } });
 });
 
 teacherRouter.post('/classes/:classId/rotate-join-code', (req, res) => {
-  const cls = ownedClass(req, req.params.classId);
-  if (!cls) {
+  const cls = requireOwnerClass(req, res, req.params.classId);
+  if (!cls) return;
+  res.json({ class: { ...rotateJoinCode(cls.id)!, role: 'owner' as const } });
+});
+
+teacherRouter.get('/classes/:classId/teachers', (req, res) => {
+  const access = accessibleClass(req, req.params.classId);
+  if (!access) {
     res.status(404).json({ error: 'Class not found' });
     return;
   }
-  res.json({ class: rotateJoinCode(cls.id) });
+  res.json({ teachers: listClassTeachers(access.cls.id) });
+});
+
+teacherRouter.post('/classes/:classId/teachers', (req, res) => {
+  const cls = requireOwnerClass(req, res, req.params.classId);
+  if (!cls) return;
+  const parsed = addCoTeacherSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.flatten() });
+    return;
+  }
+  const teacher = getTeacherByEmail(parsed.data.email);
+  if (!teacher) {
+    res.status(404).json({ error: 'No teacher account found with that email' });
+    return;
+  }
+  if (getTeacherClassRole(cls.id, teacher.id)) {
+    res.status(409).json({ error: 'That teacher already has access to this class' });
+    return;
+  }
+  addCoTeacher(cls.id, teacher.id);
+  res.status(201).json({ teachers: listClassTeachers(cls.id) });
+});
+
+teacherRouter.delete('/classes/:classId/teachers/:teacherId', (req, res) => {
+  const cls = requireOwnerClass(req, res, req.params.classId);
+  if (!cls) return;
+  if (req.params.teacherId === cls.teacher_id) {
+    res.status(400).json({ error: 'Cannot remove the class owner' });
+    return;
+  }
+  if (!removeCoTeacher(cls.id, req.params.teacherId)) {
+    res.status(404).json({ error: 'Co-teacher not found on this class' });
+    return;
+  }
+  res.status(204).end();
+});
+
+teacherRouter.post('/classes/:classId/leave', (req, res) => {
+  const access = accessibleClass(req, req.params.classId);
+  if (!access) {
+    res.status(404).json({ error: 'Class not found' });
+    return;
+  }
+  if (access.role === 'owner') {
+    res.status(400).json({ error: 'The class owner cannot leave their own class' });
+    return;
+  }
+  removeCoTeacher(access.cls.id, req.teacherId!);
+  res.status(204).end();
+});
+
+teacherRouter.post('/classes/:classId/teacher-invite-code', (req, res) => {
+  const cls = requireOwnerClass(req, res, req.params.classId);
+  if (!cls) return;
+  res.json({ class: { ...rotateTeacherInviteCode(cls.id)!, role: 'owner' as const } });
+});
+
+teacherRouter.delete('/classes/:classId/teacher-invite-code', (req, res) => {
+  const cls = requireOwnerClass(req, res, req.params.classId);
+  if (!cls) return;
+  res.json({ class: { ...revokeTeacherInviteCode(cls.id)!, role: 'owner' as const } });
 });
 
 teacherRouter.get('/classes/:classId/roster', (req, res) => {
-  const cls = ownedClass(req, req.params.classId);
-  if (!cls) {
+  const access = accessibleClass(req, req.params.classId);
+  if (!access) {
     res.status(404).json({ error: 'Class not found' });
     return;
   }
-  res.json({ roster: getRoster(cls.id) });
+  res.json({ roster: getRoster(access.cls.id) });
 });
 
 teacherRouter.post('/classes/:classId/students/:studentId/reset-password', async (req, res) => {
-  const cls = ownedClass(req, req.params.classId);
-  if (!cls || !isEnrolled(req.params.studentId, cls.id)) {
+  const access = accessibleClass(req, req.params.classId);
+  if (!access || !isEnrolled(req.params.studentId, access.cls.id)) {
     res.status(404).json({ error: 'Student not found in this class' });
     return;
   }
@@ -167,21 +303,22 @@ teacherRouter.post('/classes/:classId/students/:studentId/reset-password', async
 });
 
 teacherRouter.delete('/classes/:classId/students/:studentId', (req, res) => {
-  const cls = ownedClass(req, req.params.classId);
-  if (!cls || !isEnrolled(req.params.studentId, cls.id)) {
+  const access = accessibleClass(req, req.params.classId);
+  if (!access || !isEnrolled(req.params.studentId, access.cls.id)) {
     res.status(404).json({ error: 'Student not found in this class' });
     return;
   }
-  unenrollStudent(req.params.studentId, cls.id);
+  unenrollStudent(req.params.studentId, access.cls.id);
   res.status(204).end();
 });
 
 teacherRouter.get('/classes/:classId/gradebook', (req, res) => {
-  const cls = ownedClass(req, req.params.classId);
-  if (!cls) {
+  const access = accessibleClass(req, req.params.classId);
+  if (!access) {
     res.status(404).json({ error: 'Class not found' });
     return;
   }
+  const cls = access.cls;
   res.json({
     assignments: listAssignmentsByClass(cls.id).map((a) => ({ id: a.id, title: a.title, kind: a.kind, due_at: a.due_at })),
     roster: getRoster(cls.id),
@@ -190,17 +327,17 @@ teacherRouter.get('/classes/:classId/gradebook', (req, res) => {
 });
 
 teacherRouter.get('/classes/:classId/announcements', (req, res) => {
-  const cls = ownedClass(req, req.params.classId);
-  if (!cls) {
+  const access = accessibleClass(req, req.params.classId);
+  if (!access) {
     res.status(404).json({ error: 'Class not found' });
     return;
   }
-  res.json({ announcements: listAnnouncementsByClass(cls.id) });
+  res.json({ announcements: listAnnouncementsByClass(access.cls.id) });
 });
 
 teacherRouter.post('/classes/:classId/announcements', (req, res) => {
-  const cls = ownedClass(req, req.params.classId);
-  if (!cls) {
+  const access = accessibleClass(req, req.params.classId);
+  if (!access) {
     res.status(404).json({ error: 'Class not found' });
     return;
   }
@@ -210,12 +347,12 @@ teacherRouter.post('/classes/:classId/announcements', (req, res) => {
     return;
   }
   const { title, body, pinned } = parsed.data;
-  res.status(201).json({ announcement: createAnnouncement(cls.id, title, body, pinned) });
+  res.status(201).json({ announcement: createAnnouncement(access.cls.id, title, body, pinned) });
 });
 
 function ownedAnnouncement(req: Request, announcementId: string) {
   const announcement = getAnnouncementById(announcementId);
-  if (!announcement || !ownedClass(req, announcement.class_id)) return null;
+  if (!announcement || !accessibleClass(req, announcement.class_id)) return null;
   return announcement;
 }
 
@@ -244,11 +381,12 @@ teacherRouter.delete('/announcements/:announcementId', (req, res) => {
 });
 
 teacherRouter.get('/classes/:classId/assignments', (req, res) => {
-  const cls = ownedClass(req, req.params.classId);
-  if (!cls) {
+  const access = accessibleClass(req, req.params.classId);
+  if (!access) {
     res.status(404).json({ error: 'Class not found' });
     return;
   }
+  const cls = access.cls;
   const flagCounts = countUnresolvedFlagsByAssignment(cls.id);
   const assignments = listAssignmentsByClass(cls.id).map((a) => ({
     ...a,
@@ -258,11 +396,12 @@ teacherRouter.get('/classes/:classId/assignments', (req, res) => {
 });
 
 teacherRouter.get('/classes/:classId/assignments/:assignmentId/results', (req, res) => {
-  const cls = ownedClass(req, req.params.classId);
-  if (!cls) {
+  const access = accessibleClass(req, req.params.classId);
+  if (!access) {
     res.status(404).json({ error: 'Class not found' });
     return;
   }
+  const cls = access.cls;
   const assignment = getAssignmentById(req.params.assignmentId);
   if (!assignment || assignment.class_id !== cls.id) {
     res.status(404).json({ error: 'Assignment not found' });
@@ -293,7 +432,7 @@ teacherRouter.get('/classes/:classId/assignments/:assignmentId/results', (req, r
 teacherRouter.post('/attempts/:attemptId/review', (req, res) => {
   const attempt = getAttemptById(req.params.attemptId);
   const assignment = attempt ? getAssignmentById(attempt.assignment_id) : undefined;
-  if (!attempt || !assignment || !ownedClass(req, assignment.class_id)) {
+  if (!attempt || !assignment || !accessibleClass(req, assignment.class_id)) {
     res.status(404).json({ error: 'Submission not found' });
     return;
   }
@@ -313,8 +452,8 @@ teacherRouter.post('/attempts/:attemptId/review', (req, res) => {
 });
 
 teacherRouter.post('/classes/:classId/assignments', (req, res) => {
-  const cls = ownedClass(req, req.params.classId);
-  if (!cls) {
+  const access = accessibleClass(req, req.params.classId);
+  if (!access) {
     res.status(404).json({ error: 'Class not found' });
     return;
   }
@@ -323,13 +462,13 @@ teacherRouter.post('/classes/:classId/assignments', (req, res) => {
     res.status(400).json({ error: parsed.error.flatten() });
     return;
   }
-  const content = ownedContent(req, parsed.data.contentId);
+  const content = accessibleContent(req, parsed.data.contentId);
   if (!content) {
     res.status(404).json({ error: 'Content not found' });
     return;
   }
   const { dueAt, maxAttempts, acceptLate } = parsed.data;
-  const assignment = createAssignment(cls.id, content.id, { dueAt, maxAttempts, acceptLate });
+  const assignment = createAssignment(access.cls.id, content.id, { dueAt, maxAttempts, acceptLate });
   res.status(201).json({ assignment });
 });
 
@@ -341,12 +480,12 @@ teacherRouter.post('/assignments/bulk', (req, res) => {
     res.status(400).json({ error: parsed.error.flatten() });
     return;
   }
-  const content = ownedContent(req, parsed.data.contentId);
+  const content = accessibleContent(req, parsed.data.contentId);
   if (!content) {
     res.status(404).json({ error: 'Content not found' });
     return;
   }
-  const classes = [...new Set(parsed.data.classIds)].map((id) => ownedClass(req, id));
+  const classes = [...new Set(parsed.data.classIds)].map((id) => accessibleClass(req, id)?.cls ?? null);
   if (classes.some((c) => !c)) {
     res.status(404).json({ error: 'Class not found' });
     return;
@@ -371,11 +510,12 @@ teacherRouter.post('/assignments/bulk', (req, res) => {
 // Assignments come across hidden and undated so the teacher sets the new
 // timetable before students see anything.
 teacherRouter.post('/classes/:classId/duplicate', (req, res) => {
-  const cls = ownedClass(req, req.params.classId);
-  if (!cls) {
+  const access = accessibleClass(req, req.params.classId);
+  if (!access) {
     res.status(404).json({ error: 'Class not found' });
     return;
   }
+  const cls = access.cls;
   const parsed = duplicateClassSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.flatten() });
@@ -407,18 +547,18 @@ teacherRouter.post('/classes/:classId/duplicate', (req, res) => {
 });
 
 teacherRouter.get('/classes/:classId/attention', (req, res) => {
-  const cls = ownedClass(req, req.params.classId);
-  if (!cls) {
+  const access = accessibleClass(req, req.params.classId);
+  if (!access) {
     res.status(404).json({ error: 'Class not found' });
     return;
   }
-  const students = buildStudentReports(getClassActivity(cls.id)).map(({ assignments: _a, byKind: _k, ...summary }) => summary);
+  const students = buildStudentReports(getClassActivity(access.cls.id)).map(({ assignments: _a, byKind: _k, ...summary }) => summary);
   res.json({ students });
 });
 
 teacherRouter.get('/classes/:classId/students/:studentId', (req, res) => {
-  const cls = ownedClass(req, req.params.classId);
-  const student = cls ? buildStudentReports(getClassActivity(cls.id)).find((s) => s.id === req.params.studentId) : undefined;
+  const access = accessibleClass(req, req.params.classId);
+  const student = access ? buildStudentReports(getClassActivity(access.cls.id)).find((s) => s.id === req.params.studentId) : undefined;
   if (!student) {
     res.status(404).json({ error: 'Student not found in this class' });
     return;
@@ -428,8 +568,8 @@ teacherRouter.get('/classes/:classId/students/:studentId', (req, res) => {
 
 function ownedStudentAssignment(req: Request, assignmentId: string, studentId: string) {
   const assignment = getAssignmentById(assignmentId);
-  const cls = assignment ? ownedClass(req, assignment.class_id) : null;
-  if (!assignment || !cls || !isEnrolled(studentId, cls.id)) return null;
+  const access = assignment ? accessibleClass(req, assignment.class_id) : null;
+  if (!assignment || !access || !isEnrolled(studentId, access.cls.id)) return null;
   return assignment;
 }
 
@@ -481,7 +621,7 @@ teacherRouter.delete('/assignments/:assignmentId/students/:studentId/override', 
 
 teacherRouter.patch('/assignments/:assignmentId', (req, res) => {
   const assignment = getAssignmentById(req.params.assignmentId);
-  if (!assignment || !ownedClass(req, assignment.class_id)) {
+  if (!assignment || !accessibleClass(req, assignment.class_id)) {
     res.status(404).json({ error: 'Assignment not found' });
     return;
   }
@@ -495,7 +635,7 @@ teacherRouter.patch('/assignments/:assignmentId', (req, res) => {
 
 teacherRouter.delete('/assignments/:assignmentId', (req, res) => {
   const assignment = getAssignmentById(req.params.assignmentId);
-  if (!assignment || !ownedClass(req, assignment.class_id)) {
+  if (!assignment || !accessibleClass(req, assignment.class_id)) {
     res.status(404).json({ error: 'Assignment not found' });
     return;
   }
@@ -510,7 +650,7 @@ teacherRouter.post('/flags/:flagId/resolve', (req, res) => {
     return;
   }
   const assignment = getAssignmentById(flag.assignment_id);
-  if (!assignment || !ownedClass(req, assignment.class_id)) {
+  if (!assignment || !accessibleClass(req, assignment.class_id)) {
     res.status(404).json({ error: 'Flag not found' });
     return;
   }
@@ -532,7 +672,7 @@ teacherRouter.post('/content', (req, res) => {
 });
 
 teacherRouter.get('/content/:contentId', (req, res) => {
-  const content = ownedContent(req, req.params.contentId);
+  const content = accessibleContent(req, req.params.contentId);
   if (!content) {
     res.status(404).json({ error: 'Content not found' });
     return;
@@ -541,7 +681,7 @@ teacherRouter.get('/content/:contentId', (req, res) => {
 });
 
 teacherRouter.put('/content/:contentId', (req, res) => {
-  const content = ownedContent(req, req.params.contentId);
+  const content = accessibleContent(req, req.params.contentId);
   if (!content) {
     res.status(404).json({ error: 'Content not found' });
     return;
@@ -555,7 +695,7 @@ teacherRouter.put('/content/:contentId', (req, res) => {
 });
 
 teacherRouter.post('/content/:contentId/duplicate', (req, res) => {
-  const content = ownedContent(req, req.params.contentId);
+  const content = accessibleContent(req, req.params.contentId);
   if (!content) {
     res.status(404).json({ error: 'Content not found' });
     return;
@@ -581,7 +721,7 @@ teacherRouter.delete('/content/:contentId', (req, res) => {
 
 function unownedReadingIds(req: Request, questions: { readingId?: string | null }[]): string[] {
   const ids = new Set(questions.map((q) => q.readingId).filter((id): id is string => !!id));
-  return [...ids].filter((id) => ownedContent(req, id)?.kind !== 'reading');
+  return [...ids].filter((id) => accessibleContent(req, id)?.kind !== 'reading');
 }
 
 teacherRouter.get('/bank', (req, res) => {

@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { COLLAPSE } from '../../utils/motion';
-import { Plus, Users, LogOut, ChevronRight, ChevronDown, BookOpen, Archive, KeyRound, Library } from 'lucide-react';
+import { Plus, Users, LogOut, ChevronRight, ChevronDown, BookOpen, Archive, KeyRound, Library, UserPlus } from 'lucide-react';
 import { useClassroomStore } from '../../stores/classroomStore';
-import { classroomApi } from '../../services/classroom';
+import { classroomApi, ClassroomApiError } from '../../services/classroom';
 import { Button } from '../../components/ui/Button';
 import type { ClassInfo } from '../../types/classroom';
 
@@ -21,7 +21,12 @@ function ClassRow({ cls }: { cls: ClassInfo }) {
           </span>
           <div>
             <p className="text-sm font-semibold text-primary">{cls.name}</p>
-            <p className="text-xs text-muted mt-0.5 font-mono">{cls.join_code}</p>
+            <div className="flex items-center gap-2 mt-0.5">
+              <span className="text-xs text-muted font-mono">{cls.join_code}</span>
+              {cls.role === 'co_teacher' && (
+                <span className="chip text-[11px] py-0 px-2">Co-teacher</span>
+              )}
+            </div>
           </div>
         </div>
         <ChevronRight size={16} style={{ color: 'var(--text-muted)' }} />
@@ -37,6 +42,10 @@ export function TeacherDashboard() {
   const [nameDraft, setNameDraft] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [showArchived, setShowArchived] = useState(false);
+  const [joinOpen, setJoinOpen] = useState(false);
+  const [inviteCode, setInviteCode] = useState('');
+  const [joining, setJoining] = useState(false);
+  const [joinError, setJoinError] = useState<string | null>(null);
 
   async function load() {
     const res = await classroomApi.get<{ classes: ClassInfo[] }>('/api/teacher/classes');
@@ -59,6 +68,22 @@ export function TeacherDashboard() {
       setError('Could not create the class.');
     } finally {
       setCreating(false);
+    }
+  }
+
+  async function joinAsCoTeacher() {
+    if (!inviteCode.trim()) return;
+    setJoining(true);
+    setJoinError(null);
+    try {
+      await classroomApi.post('/api/teacher/classes/join', { inviteCode: inviteCode.trim() });
+      setInviteCode('');
+      setJoinOpen(false);
+      await load();
+    } catch (err) {
+      setJoinError(err instanceof ClassroomApiError ? err.message : 'Could not join that class.');
+    } finally {
+      setJoining(false);
     }
   }
 
@@ -112,6 +137,55 @@ export function TeacherDashboard() {
           <p className="text-xs mt-2" style={{ color: 'var(--danger)' }}>
             {error}
           </p>
+        )}
+      </div>
+
+      <div>
+        {!joinOpen ? (
+          <button
+            onClick={() => setJoinOpen(true)}
+            className="text-xs text-muted hover:underline cursor-pointer flex items-center gap-1"
+            style={{ background: 'transparent', border: 'none' }}
+          >
+            <UserPlus size={12} /> Join a co-taught class with an invite code
+          </button>
+        ) : (
+          <div className="card p-4 space-y-2">
+            <p className="text-xs font-semibold text-muted uppercase tracking-wider">Co-teacher invite code</p>
+            <div className="flex gap-2">
+              <input
+                value={inviteCode}
+                onChange={(e) => setInviteCode(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') joinAsCoTeacher();
+                  if (e.key === 'Escape') {
+                    setJoinOpen(false);
+                    setJoinError(null);
+                  }
+                }}
+                placeholder="e.g. AB12-CD34"
+                className="ios-input py-2 text-sm font-mono flex-1"
+              />
+              <Button size="sm" onClick={joinAsCoTeacher} disabled={joining || !inviteCode.trim()}>
+                Join
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setJoinOpen(false);
+                  setJoinError(null);
+                }}
+              >
+                Cancel
+              </Button>
+            </div>
+            {joinError && (
+              <p className="text-xs" style={{ color: 'var(--danger)' }}>
+                {joinError}
+              </p>
+            )}
+          </div>
         )}
       </div>
 

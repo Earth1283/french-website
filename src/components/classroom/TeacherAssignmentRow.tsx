@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { BarChart3, BookOpen, CalendarClock, Eye, EyeOff, Flag, Settings2, Trash2 } from 'lucide-react';
+import { BarChart3, BookOpen, CalendarClock, Eye, EyeOff, Flag, Pencil, Settings2, Trash2 } from 'lucide-react';
 import { describeDue, dueDateInputToIso, isOverdue, isoToDueDateInput } from '../../utils/classroomDates';
 import { describeAttemptLimit } from '../../utils/classroomAttention';
 import type { AssignmentInfo } from '../../types/classroom';
@@ -57,6 +57,14 @@ export function TeacherAssignmentRow({ classId, assignment, onChange, onRemove }
         <div className="flex items-center gap-1 flex-shrink-0">
           <Link to={resultsPath} aria-label="View results" className="p-1.5 rounded-full" style={{ color: 'var(--text-muted)' }}>
             <BarChart3 size={14} />
+          </Link>
+          <Link
+            to={`/classes/content/${assignment.content_id}/edit`}
+            aria-label="Edit content"
+            className="p-1.5 rounded-full"
+            style={{ color: 'var(--text-muted)' }}
+          >
+            <Pencil size={14} />
           </Link>
           <button
             onClick={() => onChange({ visible: hidden })}
