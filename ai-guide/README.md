@@ -5,6 +5,8 @@ traps, the duplicated sources of truth, and the docs that no longer match realit
 
 Last verified against commit `48fe62d` (2026-10-22).
 
+See [classroom redesign](classroom-redesign.md) for the isolated preview, current navigation and database recovery.
+
 ## The ten things most likely to bite you
 
 1. **Pushing to `main` deploys.** `.github/workflows/deploy.yml` runs the typecheck, frontend and server tests, and Chromium end-to-end tests on PRs and pushes to `main`. A successful run on `main` publishes the site.

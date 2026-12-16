@@ -6,13 +6,13 @@ test('the production site can reopen offline after its first visit', async ({ pa
   await cdp.send('Network.setCacheDisabled', { cacheDisabled: true });
 
   await page.goto('/');
-  await expect(page.getByRole('link', { name: 'Enter' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Learn', exact: true })).toBeVisible();
   await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
 
   await context.setOffline(true);
   await page.reload();
-  await expect(page.getByRole('link', { name: 'Enter' })).toBeVisible();
-  await page.getByRole('link', { name: 'Enter' }).click();
+  await expect(page.getByRole('link', { name: 'Learn', exact: true })).toBeVisible();
+  await page.getByRole('link', { name: 'Learn', exact: true }).click();
   await expect(page.getByRole('dialog', { name: 'Welcome to Bonjour Survival' })).toBeVisible();
 });
 

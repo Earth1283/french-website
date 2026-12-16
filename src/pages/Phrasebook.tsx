@@ -8,7 +8,12 @@ import { speak } from '../utils/speech';
 const PAGE_SIZE = 60;
 
 export function Phrasebook() {
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(new URLSearchParams(location.hash.split('?')[1]).get('q') || '');
+  useEffect(() => {
+    const sync = () => setQuery(new URLSearchParams(location.hash.split('?')[1]).get('q') || '');
+    window.addEventListener('hashchange',sync);
+    return () => window.removeEventListener('hashchange',sync);
+  }, []);
   const [unitFilter, setUnitFilter] = useState<string>('all');
   const [emergencyOnly, setEmergencyOnly] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);

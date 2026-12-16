@@ -29,7 +29,7 @@ function appServiceWorker(base: string): Plugin {
     generateBundle: {
       order: 'post',
       handler(_, bundle) {
-        const assets = new Set(['favicon.svg', 'manifest.json', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png']);
+        const assets = new Set(['paris.webp', 'practice.webp', 'favicon.svg', 'manifest.json', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png']);
         function includeChunk(fileName: string) {
           if (assets.has(fileName)) return;
           assets.add(fileName);
@@ -39,9 +39,10 @@ function appServiceWorker(base: string): Plugin {
           chunk.viteMetadata?.importedCss.forEach(asset => assets.add(asset));
         }
 
-        const offlineRoutes = ['/src/pages/Home.tsx', '/src/components/ambient/NextLessonLink.tsx'];
-        // Include the Learn route and landing page recommendation for offline startup.
+        const offlineRoutes = ['/src/pages/Home.tsx', '/src/pages/Lesson.tsx', '/src/pages/UnitDetail.tsx'];
+        // Include the curriculum and lesson reader for offline startup.
         for (const output of Object.values(bundle)) {
+          if (output.fileName.endsWith('.woff2')) assets.add(output.fileName);
           if (output.type === 'chunk' && (output.isEntry || offlineRoutes.some(route => output.facadeModuleId?.endsWith(route)))) {
             includeChunk(output.fileName);
           }
@@ -81,6 +82,7 @@ export default defineConfig(({ command, isPreview }) => {
     clearScreen: false,
     server: {
       allowedHosts: ['mc5.leapmotorintl.com'],
+      fs: { deny: ['.env', '.env.*', '*.{crt,pem,key}', '**/.git/**', '**/server/data/**', '**/*.sqlite*'] },
       port: 5173,
       strictPort: true,
     },

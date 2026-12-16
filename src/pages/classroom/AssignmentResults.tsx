@@ -1,3 +1,4 @@
+import {Notes} from './WorkspaceTools';
 import { useEffect, useState } from 'react';
 import { RubricScorecard } from '../../components/exam/RubricScorecard';
 import { Button } from '../../components/ui/Button';
@@ -129,6 +130,7 @@ export function AssignmentResults() {
           <ChevronLeft size={18} strokeWidth={2.4} className="-ml-1.5" /> {backLabel}
         </Link>
         <h1 className="text-3xl font-bold text-primary">{content?.title ?? 'Results'}</h1>
+        {assignmentId && <Notes id={assignmentId} teacher/>}
       </div>
 
       {writingLevel ? (

@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
+import {Notes} from './WorkspaceTools';
+import {useClassroomStore} from '../../stores/classroomStore';
 import { Link, useParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { STEP_FORWARD } from '../../utils/motion';
@@ -27,6 +29,8 @@ type Phase = 'intro' | 'flashcards' | 'exercises' | 'reading' | 'listening' | 'w
 
 export function Assignment() {
   const { assignmentId } = useParams<{ assignmentId: string }>();
+  const preview=useClassroomStore(s=>s.role==='teacher')
+  const [loadError,fail]=useState('')
   const [data, setData] = useState<AssignmentDetailResponse | null>(null);
   const [phase, setPhase] = useState<Phase>('intro');
   const [cardIndex, setCardIndex] = useState(0);
@@ -41,7 +45,7 @@ export function Assignment() {
   const [listeningAnswers, setListeningAnswers] = useState<(string | undefined)[]>([]);
   const [listeningResults, setListeningResults] = useState<boolean[] | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const draftKey = `classroom-${assignmentId}`;
+  const draftKey = (preview?'preview-':'')+`classroom-${assignmentId}`;
   const draft = useExamStore(s => s.drafts[draftKey]);
   const setDraft = useExamStore(s => s.setDraft);
   const clearDraft = useExamStore(s => s.clearDraft);
@@ -49,11 +53,11 @@ export function Assignment() {
 
   const load = useCallback(() => {
     if (!assignmentId) return Promise.resolve();
-    return classroomApi.get<AssignmentDetailResponse>(`/api/student/assignments/${assignmentId}`).then(setData);
-  }, [assignmentId]);
+    return classroomApi.get<AssignmentDetailResponse>(preview?`/api/teacher/assignments/${assignmentId}/preview`:`/api/student/assignments/${assignmentId}`).then(setData);
+  }, [assignmentId, preview]);
 
   useEffect(() => {
-    load();
+    load().catch(()=>fail('Could not open assignment. Check your connection.'));
   }, [load]);
 
   useEffect(() => {
@@ -61,6 +65,7 @@ export function Assignment() {
     setFlagReason('');
   }, [exerciseIndex]);
 
+  if(loadError)return <div className="notice">{loadError} <Link to="/">Home</Link></div>
   if (!data) {
     return <div className="max-w-xl mx-auto px-4 py-16 text-center text-muted">Loading…</div>;
   }
@@ -77,6 +82,7 @@ export function Assignment() {
 
   async function submitListening() {
     if (!listeningBody) return;
+    if(preview){setPhase('complete');return}
     setSubmitting(true);
     setSubmitError(null);
     try {
@@ -95,6 +101,7 @@ export function Assignment() {
   }
 
   async function submitWriting(text: string) {
+    if(preview){setPhase('complete');return}
     setSubmitting(true);
     setSubmitError(null);
     try {
@@ -110,14 +117,17 @@ export function Assignment() {
   }
 
   async function finish(finalResponses: AttemptResponseEntry[]) {
+    if(preview){setPhase('complete');return}
     setSubmitting(true);
     try {
       await classroomApi.post(`/api/student/assignments/${assignmentId}/attempts`, {
         responses: finalResponses.map(({ index, answerGiven }) => ({ index, answerGiven })),
       });
+      setPhase('complete');
+    } catch {
+      setSubmitError('Could not confirm submission. Check your connection and try again.');
     } finally {
       setSubmitting(false);
-      setPhase('complete');
     }
   }
 
@@ -128,12 +138,15 @@ export function Assignment() {
       setPhase('exercises');
       return;
     }
+    if(preview){setPhase('complete');return}
     setSubmitting(true);
     try {
       await classroomApi.post(`/api/student/assignments/${assignmentId}/attempts`, { responses: [] });
+      setPhase('complete');
+    } catch {
+      setSubmitError('Could not confirm submission. Check your connection and try again.');
     } finally {
       setSubmitting(false);
-      setPhase('complete');
     }
   }
 
@@ -166,6 +179,16 @@ export function Assignment() {
   const totalSteps = vocab.length + exercises.length;
   const currentStep = phase === 'flashcards' ? cardIndex : phase === 'exercises' ? vocab.length + exerciseIndex : phase === 'complete' ? totalSteps : 0;
 
+  if (submitError && (phase === 'exercises' || phase === 'reading')) {
+    return <div className="sheet"><p role="alert">{submitError}</p>
+      <button className="solidBtn mt-4" disabled={submitting} onClick={() => {
+        setSubmitError(null);
+        if (phase === 'reading') void finishReading();
+        else void finish(responses);
+      }}>Retry submission</button>
+    </div>;
+  }
+
   if (phase === 'intro') {
     return (
       <div className="max-w-xl mx-auto px-4 py-10 text-center">
@@ -186,6 +209,7 @@ export function Assignment() {
             {(content.body.kind === 'lesson' || content.body.kind === 'quiz') && <span className="chip">✏️ {exercises.length} {content.body.kind === 'quiz' ? 'questions' : 'exercises'}</span>}
             {(!isReading || readingGradable) && <span className="xp-badge text-sm px-3 py-1.5">+{content.body.xpReward} XP</span>}
           </div>
+          {preview?<p>Student preview · submissions disabled</p>:assignmentId&&<Notes id={assignmentId}/>}
           {data.previousAttempt && !writingBody && (
             <p className="text-xs text-muted">
               {data.previousAttempt.score === null
@@ -379,6 +403,7 @@ export function Assignment() {
     );
   }
 
+  if(preview && phase==='complete')return <div className="notice">Preview complete. No results saved. <Link to={'/workspace/preview/'+data.assignment.class_id}>Return to class</Link></div>
   if (phase === 'complete') {
     const correct = responses.filter((r) => r.correct).length;
     const score = responses.length ? Math.round((correct / responses.length) * 100) : null;
@@ -469,7 +494,7 @@ export function Assignment() {
             })()}
 
             <div className="max-w-lg mx-auto text-center">
-              {flaggedIndices.has(exerciseIndex) ? (
+              {preview ? null : flaggedIndices.has(exerciseIndex) ? (
                 <p className="text-xs text-muted flex items-center justify-center gap-1">
                   <Check size={12} /> Flagged for your teacher
                 </p>

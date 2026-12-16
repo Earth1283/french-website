@@ -60,15 +60,7 @@ export function UnitDetail() {
         {/* Header */}
         <div className="card p-6 mb-6 relative overflow-hidden">
           <div className="flex items-start gap-4">
-            <span
-              className="w-16 h-16 rounded-[18px] flex items-center justify-center text-4xl flex-shrink-0"
-              style={{
-                backgroundColor: `color-mix(in srgb, ${unit.color} 14%, transparent)`,
-                border: `0.5px solid color-mix(in srgb, ${unit.color} 22%, transparent)`,
-              }}
-            >
-              {unit.emoji}
-            </span>
+            <span className="number" style={{borderBottom:'3px solid '+unit.color}}>{String(UNITS.indexOf(unit)+1).padStart(2,'0')}</span>
             <div className="flex-1">
               <div className="flex flex-wrap items-center gap-2 mb-1">
                 <h1 className="text-2xl font-bold text-primary">{unit.title}</h1>

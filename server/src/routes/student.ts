@@ -1,3 +1,5 @@
+import {db} from '../db/connection.js';
+import {listClassTeachers} from '../db/queries/classes.js';
 import { Router } from 'express';
 import { requireStudent } from '../auth/middleware.js';
 import {
@@ -88,7 +90,7 @@ studentRouter.get('/classes/:classId/assignments', (req, res) => {
 
 studentRouter.get('/assignments/:assignmentId', (req, res) => {
   const assignment = getAssignmentById(req.params.assignmentId);
-  if (!assignment || !assignment.visible || !isEnrolled(req.studentId!, assignment.class_id)) {
+  if (!assignment || !assignment.visible || (assignment.release_at && Date.parse(assignment.release_at) > Date.now()) || !isEnrolled(req.studentId!, assignment.class_id)) {
     res.status(404).json({ error: 'Assignment not found' });
     return;
   }
@@ -135,7 +137,7 @@ studentRouter.get('/assignments/:assignmentId', (req, res) => {
 
 studentRouter.post('/assignments/:assignmentId/attempts', (req, res) => {
   const assignment = getAssignmentById(req.params.assignmentId);
-  if (!assignment || !assignment.visible || !isEnrolled(req.studentId!, assignment.class_id)) {
+  if (!assignment || !assignment.visible || (assignment.release_at && Date.parse(assignment.release_at) > Date.now()) || !isEnrolled(req.studentId!, assignment.class_id)) {
     res.status(404).json({ error: 'Assignment not found' });
     return;
   }
@@ -176,7 +178,7 @@ studentRouter.post('/assignments/:assignmentId/attempts', (req, res) => {
 
 studentRouter.post('/assignments/:assignmentId/flags', (req, res) => {
   const assignment = getAssignmentById(req.params.assignmentId);
-  if (!assignment || !isEnrolled(req.studentId!, assignment.class_id)) {
+  if (!assignment || !assignment.visible || (assignment.release_at && Date.parse(assignment.release_at) > Date.now()) || !isEnrolled(req.studentId!, assignment.class_id)) {
     res.status(404).json({ error: 'Assignment not found' });
     return;
   }
@@ -200,4 +202,40 @@ studentRouter.get('/progress', (req, res) => {
     ? scored.reduce((sum, a) => sum + (a.score ?? 0), 0) / scored.length
     : 0;
   res.json({ totalXp, averageScore, completedCount: completed.length, attempts });
+});
+
+studentRouter.get('/classes/:classId/people', (req, res) => {
+  if (!isEnrolled(req.studentId!, req.params.classId)) {
+    res.sendStatus(404);
+    return;
+  }
+  res.json({ people: listClassTeachers(req.params.classId).map(({ name, role }) => ({ name, role })) });
+});
+studentRouter.route('/assignments/:id/notes').all((req, res) => {
+  const a = getAssignmentById(req.params.id);
+  if (
+    !a?.visible ||
+    (a.release_at && Date.parse(a.release_at) > Date.now()) ||
+    !isEnrolled(req.studentId!, a.class_id)
+  ) {
+    res.sendStatus(404);
+    return;
+  }
+  if (req.method === 'POST') {
+    const message = req.body?.message;
+    if (typeof message !== 'string' || !message.trim() || message.length > 2000) {
+      res.sendStatus(400);
+      return;
+    }
+    db.prepare(
+      "INSERT INTO assignment_notes(assignment_id,student_id,author,message) VALUES(?,?,'Student',?)",
+    ).run(a.id, req.studentId, message.trim());
+  }
+  res.json({
+    notes: db
+      .prepare(
+        'SELECT author,message,created_at FROM assignment_notes WHERE assignment_id=? AND student_id=? ORDER BY id',
+      )
+      .all(a.id, req.studentId),
+  });
 });

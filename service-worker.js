@@ -28,11 +28,11 @@ self.addEventListener('fetch', event => {
   }
 
   const path = new URL(request.url).pathname;
-  if (!/\.(js|css|woff2?|ttf|svg|png|ico)$/.test(path)) return;
+  if (!/\.(js|css|woff2?|ttf|svg|png|webp|ico)$/.test(path)) return;
 
   event.respondWith((async () => {
     const cache = await caches.open(CACHE_NAME);
-    const cached = await cache.match(request);
+    const cached = await cache.match(request, { ignoreVary: precache.includes(request.url) });
     if (cached) return cached;
     const response = await fetch(request);
     if (response.ok) {

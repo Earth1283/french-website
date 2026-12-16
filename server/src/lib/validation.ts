@@ -27,6 +27,11 @@ export const createClassSchema = z.object({
 });
 
 export const updateClassSchema = z.object({
+  workspace: z.object({
+    cover: z.number().int().min(0).max(3),
+    color: z.string().regex(/^#[0-9a-f]{6}$/i),
+    materials: z.array(z.object({title:z.string().trim().min(1).max(120),url:z.string().url().regex(/^https:\/\//i).max(2000), pinned:z.boolean()})).max(100)
+  }).optional(),
   name: z.string().trim().min(1).max(120).optional(),
   archived: z.boolean().optional(),
 });
@@ -162,6 +167,8 @@ export const bulkAssignSchema = createAssignmentSchema.extend({
 });
 
 export const updateAssignmentSchema = z.object({
+  module: z.string().trim().max(120).optional(),
+  releaseAt: z.string().datetime().nullable().optional(),
   dueAt: z.string().datetime().nullable().optional(),
   visible: z.boolean().optional(),
   maxAttempts: maxAttempts.optional(),

@@ -32,7 +32,7 @@ app.get('/', (_req, res) => {
 <html><head><meta charset="utf-8"><title>French Classroom Server</title></head>
 <body style="font-family: system-ui, sans-serif; max-width: 32rem; margin: 4rem auto; padding: 0 1.5rem; color: #222;">
   <h1>✅ French Classroom Server is running</h1>
-  <p>This is an API server for Oh Non! Le French Website's classroom feature — it has no pages of its own.</p>
+  <p>This is an API server for Bonjour Survival's classroom feature — it has no pages of its own.</p>
   <p>If you're a teacher or student, go back to the main site and use the <strong>Connect to a Class</strong> screen, pasting in this server's address.</p>
   <p><a href="/api/health">/api/health</a> for a machine-readable status check.</p>
 </body></html>`);

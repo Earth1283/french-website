@@ -22,7 +22,6 @@ export function Settings() {
   const {
     darkMode, setDarkMode,
     accentColor, setAccentColor,
-    appleMode, setAppleMode,
     reducedGpu, setReducedGpu,
     unit12Mode, setUnit12Mode,
     xp, streak,
@@ -100,32 +99,22 @@ export function Settings() {
                     boxShadow: accentColor === hex
                       ? `0 0 0 2.5px ${hex}`
                       : 'var(--shadow-1)',
-                    opacity: appleMode ? 0.5 : 1,
                   }}
                 />
               ))}
             </div>
-            {appleMode && (
-              <p className="text-xs text-muted italic">Overridden by Apple-ify 🍎</p>
-            )}
           </div>
 
           {/* Liquid glass nav — mobile only setting */}
           <div className="sm:hidden inset-divider">
             <SettingRow
               label="⚡ Reduce GPU load"
-              description="Swaps the liquid glass nav for a flat bar. Helps on older phones."
+              description="Reduce animations on older devices."
             >
               <ToggleSwitch checked={reducedGpu} onChange={setReducedGpu} />
             </SettingRow>
           </div>
 
-          {/* Apple-ify — mobile only easter egg, now a pure color skin */}
-          <div className="sm:hidden inset-divider">
-            <SettingRow label="🍎 Apple-ify" description="You didn't hear this from us.">
-              <ToggleSwitch checked={appleMode} onChange={setAppleMode} />
-            </SettingRow>
-          </div>
         </div>
       </section>
 

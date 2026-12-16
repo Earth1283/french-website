@@ -13,7 +13,7 @@ export function getClassActivity(classId: string): ActivityInput {
     prepare(
       `SELECT a.id, c.title, c.kind, a.due_at AS dueAt, a.max_attempts AS maxAttempts, a.accept_late AS acceptLate
        FROM assignments a JOIN content_items c ON c.id = a.content_id
-       WHERE a.class_id = ? AND a.visible = 1
+       WHERE a.class_id = ? AND a.visible = 1 AND (a.release_at IS NULL OR julianday(a.release_at) <= julianday())
        ORDER BY a.assigned_at DESC`
     ).all(classId) as Array<Omit<ActivityInput['assignments'][number], 'acceptLate'> & { acceptLate: number }>
   ).map((a) => ({ ...a, acceptLate: !!a.acceptLate }));

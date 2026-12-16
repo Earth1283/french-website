@@ -74,6 +74,7 @@ export function ContentLibrary() {
         </Link>
       </div>
 
+      <Link className="outlineBtn" to="/workspace/curriculum">Assign a curriculum lesson</Link>
       <div className="inset-group">
         {content === null && <p className="p-4 text-sm text-muted">Loading…</p>}
         {content?.length === 0 && (

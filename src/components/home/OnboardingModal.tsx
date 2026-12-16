@@ -1,3 +1,4 @@
+import {BellOff,BookOpen,HardDrive} from "lucide-react";
 import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { REVEAL, STEP_FORWARD } from '../../utils/motion';
@@ -45,12 +46,12 @@ export function OnboardingModal({ open }: OnboardingModalProps) {
 
           <div className="space-y-3 mb-6 p-4" style={{ backgroundColor: 'var(--bg-inset)', borderRadius: 'var(--radius-sm)' }}>
             {[
-              { emoji: '🔕', title: 'No nagging.', desc: "No streak anxiety, no notifications. Your phone won't judge you." },
-              { emoji: '🗝️', title: 'Everything is open.', desc: `All ${UNITS.length} units are accessible from day one. Skip whatever you want.` },
-              { emoji: '📱', title: 'Your data stays here.', desc: 'Progress lives in your browser. No account, no tracking, free forever.' },
-            ].map(({ emoji, title, desc }) => (
+              { icon: BellOff, title: 'No nagging.', desc: "Study at your own pace. Your phone won't judge you." },
+              { icon: BookOpen, title: 'Everything is open.', desc: `All ${UNITS.length} units are accessible from day one. Skip whatever you want.` },
+              { icon: HardDrive, title: 'Your data stays here.', desc: 'Independent study stays on this device. Classroom submissions go to your teacher.' },
+            ].map(({ icon: Icon, title, desc }) => (
               <div key={title} className="flex gap-3 items-start">
-                <span className="text-xl leading-none mt-0.5">{emoji}</span>
+                <span className="text-xl leading-none mt-0.5"><Icon size={19}/></span>
                 <div>
                   <p className="text-sm font-semibold text-[--text-primary]">{title}</p>
                   <p className="text-xs text-[--text-muted] leading-relaxed mt-0.5">{desc}</p>

@@ -247,3 +247,50 @@ describe('roster activity and gradebook', () => {
     expect(res.status).toBe(404);
   });
 });
+
+it('keeps scheduled tasks private and previews free of attempts', async () => {
+  const { teacher, student, cls, assignment } = await setup();
+  const teacherUrl = '/api/teacher/assignments/' + assignment.id;
+  const studentUrl = '/api/student/assignments/' + assignment.id;
+  const t = 'Bearer ' + teacher,
+    s = 'Bearer ' + student.token;
+  await request(app)
+    .patch(teacherUrl)
+    .set('Authorization', t)
+    .send({ module: 'Paris', releaseAt: '2099-01-01T12:00:00.000Z' })
+    .expect(200);
+  const list = await request(app)
+    .get('/api/student/classes/' + cls.id + '/assignments')
+    .set('Authorization', s);
+  expect(list.body.assignments).toEqual([]);
+  await request(app).get(studentUrl).set('Authorization', s).expect(404);
+  await request(app)
+    .get(teacherUrl + '/preview')
+    .set('Authorization', t)
+    .expect(200);
+  expect(db.prepare('SELECT * FROM attempts').all()).toEqual([]);
+  await request(app).patch(teacherUrl).set('Authorization', t).send({ releaseAt: null }).expect(200);
+  await request(app)
+    .post(studentUrl + '/notes')
+    .set('Authorization', s)
+    .send({ message: 'Bonjour?' })
+    .expect(200);
+  await request(app)
+    .post(teacherUrl + '/notes')
+    .set('Authorization', t)
+    .send({ studentId: student.id, message: 'Salut!' })
+    .expect(200);
+  const other = await registerStudent('another@example.com');
+  await request(app)
+    .post('/api/student/enroll')
+    .set('Authorization', 'Bearer ' + other.token)
+    .send({ joinCode: cls.join_code });
+  const otherNotes = await request(app)
+    .get(studentUrl + '/notes')
+    .set('Authorization', 'Bearer ' + other.token);
+  expect(otherNotes.body.notes).toEqual([]);
+  const notes = await request(app)
+    .get(studentUrl + '/notes')
+    .set('Authorization', s);
+  expect(notes.body.notes).toHaveLength(2);
+});

@@ -1,3 +1,4 @@
+import {UNITS} from "../../data/units";
 import { Link } from 'react-router-dom';
 import { Lock, ChevronRight } from 'lucide-react';
 import { motion } from 'framer-motion';
@@ -26,16 +27,7 @@ export function UnitCard({ unit, progress, isLocked, testedOut = false }: UnitCa
       }`}
     >
       <div className="flex items-start justify-between gap-2">
-        {/* iOS app-icon style emoji tile, tinted with the unit color */}
-        <span
-          className="w-12 h-12 rounded-[14px] flex items-center justify-center text-2xl flex-shrink-0"
-          style={{
-            backgroundColor: `color-mix(in srgb, ${unit.color} 14%, transparent)`,
-            border: `0.5px solid color-mix(in srgb, ${unit.color} 22%, transparent)`,
-          }}
-        >
-          {unit.emoji}
-        </span>
+        <span className="number" style={{borderBottom:'3px solid '+unit.color}}>{String(UNITS.indexOf(unit)+1).padStart(2,'0')}</span>
         <div className="flex flex-col items-end gap-1.5">
           {isLocked && (
             <span className="flex items-center gap-1 text-xs text-muted font-medium">

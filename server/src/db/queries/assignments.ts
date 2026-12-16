@@ -9,6 +9,7 @@ export interface AssignmentRow {
   assigned_at: string;
   due_at: string | null;
   visible: number;
+  release_at?: string | null;
   max_attempts: number | null;
   accept_late: number;
 }
@@ -61,11 +62,13 @@ export function getAssignmentById(id: string): AssignmentRow | undefined {
 
 export function updateAssignment(
   id: string,
-  fields: { dueAt?: string | null; visible?: boolean; maxAttempts?: number | null; acceptLate?: boolean }
+  fields: { module?:string; releaseAt?:string|null; dueAt?: string | null; visible?: boolean; maxAttempts?: number | null; acceptLate?: boolean }
 ): AssignmentRow | undefined {
   if (fields.dueAt !== undefined) {
     prepare('UPDATE assignments SET due_at = ? WHERE id = ?').run(fields.dueAt, id);
   }
+  if(fields.module !== undefined) prepare('UPDATE assignments SET module = ? WHERE id = ?').run(fields.module,id);
+  if(fields.releaseAt !== undefined) prepare('UPDATE assignments SET release_at = ? WHERE id = ?').run(fields.releaseAt,id);
   if (fields.visible !== undefined) {
     prepare('UPDATE assignments SET visible = ? WHERE id = ?').run(fields.visible ? 1 : 0, id);
   }
@@ -135,7 +138,7 @@ export function listAssignmentsForStudent(studentId: string, classId: string): S
        JOIN content_items c ON c.id = a.content_id
        LEFT JOIN attempts att ON att.assignment_id = a.id AND att.student_id = @studentId
        LEFT JOIN assignment_overrides o ON o.assignment_id = a.id AND o.student_id = @studentId
-       WHERE a.class_id = @classId AND a.visible = 1
+       WHERE a.class_id = @classId AND a.visible = 1 AND (a.release_at IS NULL OR julianday(a.release_at) <= julianday())
        ORDER BY a.assigned_at DESC`
     )
     .all({ studentId, classId }) as StudentAssignmentRow[];

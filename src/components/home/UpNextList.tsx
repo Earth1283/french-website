@@ -25,7 +25,7 @@ export function UpNextList({ items }: { items: UpNextItem[] }) {
             className="w-7 h-7 rounded-[8px] flex items-center justify-center text-sm flex-shrink-0"
             style={{ backgroundColor: `color-mix(in srgb, ${unit.color} 14%, transparent)` }}
           >
-            {unit.emoji}
+            {i+1}
           </span>
           <div className="min-w-0 flex-1">
             <p className="text-xs font-semibold text-primary truncate">{lesson.title}</p>
