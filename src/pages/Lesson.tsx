@@ -212,15 +212,7 @@ export function Lesson() {
         <div
           className="space-y-6"
         >
-          <span
-            className="w-20 h-20 mx-auto rounded-[22px] flex items-center justify-center text-5xl"
-            style={{
-              backgroundColor: `color-mix(in srgb, ${unit.color} 14%, transparent)`,
-              border: `0.5px solid color-mix(in srgb, ${unit.color} 22%, transparent)`,
-            }}
-          >
-            {unit.emoji}
-          </span>
+          <i className="art art2 mx-auto" style={{width:105}}/>
           <div>
             <h1 className="text-3xl font-bold text-primary">{lesson.title}</h1>
             <p className="text-secondary mt-2">{lesson.subtitle}</p>
@@ -229,8 +221,8 @@ export function Lesson() {
           <div className="flex items-center justify-center gap-2 flex-wrap">
             {interactive && <span className="chip"><Sparkles size={12} /> Interactive lesson</span>}
             {hasReading && !interactive && <span className="chip"><BookOpen size={12} /> Full lesson available</span>}
-            <span className="chip">📖 {lesson.vocab.length} vocab items</span>
-            <span className="chip">✏️ {lesson.exercises.length} exercises</span>
+            <span className="chip">{lesson.vocab.length} vocab items</span>
+            <span className="chip">{lesson.exercises.length} exercises</span>
             <span className="xp-badge text-sm px-3 py-1.5">+{lesson.xpReward} XP</span>
           </div>
 

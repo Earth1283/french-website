@@ -23,9 +23,9 @@ function sortByDeadline(assignments: AssignmentInfo[]): AssignmentInfo[] {
 }
 
 export function StudentHome() {
-  const { profile, disconnect } = useClassroomStore();
+  const { profile, disconnect, backendUrl } = useClassroomStore();
   const [classes, setClasses] = useState<ClassWithAssignments[] | null>(null);
-  const [joinCode, setJoinCode] = useState('');
+  const [joinCode, setJoinCode] = useState(sessionStorage.getItem('join:'+backendUrl)||'');
   const [joining, setJoining] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [privacyOpen, setPrivacyOpen] = useState(false);
@@ -61,7 +61,7 @@ export function StudentHome() {
     setError(null);
     try {
       await classroomApi.post('/api/student/enroll', { joinCode: joinCode.trim().toUpperCase() });
-      setJoinCode('');
+      sessionStorage.removeItem('join:'+backendUrl);setJoinCode('');
       await load();
     } catch (err) {
       setError(err instanceof ClassroomApiError ? err.message : 'Could not join that class.');
@@ -129,7 +129,7 @@ export function StudentHome() {
 
       {classes?.map(cls => (
         <section key={cls.id}>
-          <div className="section-label">{cls.name}</div>
+          <Link className="textLink" to={"/workspace/course/"+cls.id}>{cls.name} · Open class</Link>
           <AnnouncementFeed announcements={cls.announcements} />
           <div className="inset-group" style={{ marginTop: cls.announcements.length ? '0.75rem' : undefined }}>
             {cls.assignments.length === 0 && <p className="p-4 text-sm text-muted">Nothing assigned yet.</p>}

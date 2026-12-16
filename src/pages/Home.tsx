@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { TAP_TRANSITION, REVEAL, FADE } from '../utils/motion';
-import { Bookmark, RotateCcw, ChevronRight, Sparkles, Search, TrendingDown, ArrowRight, Timer } from 'lucide-react';
+import { BookOpen, Bookmark, RotateCcw, ChevronRight, Sparkles, Search, TrendingDown } from 'lucide-react';
 import { UNITS, getTotalLessons } from '../data/units';
 import { useProgressStore } from '../stores/progressStore';
 import { useLearnerStore } from '../stores/learnerStore';
@@ -38,7 +38,7 @@ export function Home() {
   const { dueCount, nextReviewDate, bookmarkDetails } = useHomeInsights({ completedLessons, srsData, bookmarkedLessons });
   const { path, fixUps } = useLearningPath();
   const testedOutUnitIds = new Set(path.testedOutUnitIds);
-  const nextUp = path.steps[0];
+
   const todoItems = path.steps.slice(0, 3).map(step => ({
     ...step,
     verb: step.unit.lessons.some(l => completedLessons.includes(l.id)) ? 'Finish' : 'Start',
@@ -49,54 +49,18 @@ export function Home() {
     <div className="max-w-5xl mx-auto px-4 py-8">
       <OnboardingModal open={!onboardingDone} />
 
-      {/* Continue CTA — mobile only, only after starting at least one lesson */}
-      {nextUp && onboardingDone && completedLessons.length > 0 && (
-        <div
-          className="sm:hidden mb-5"
-        >
-          <Link to={`/unit/${nextUp.unit.slug}/lesson/${nextUp.lesson.id}`} className="no-underline block">
-            <motion.div
-              whileTap={{ scale: 0.97 }}
-              transition={TAP_TRANSITION}
-              className="glass-card p-4 flex items-center justify-between gap-3"
-            >
-              <div className="flex items-center gap-3 min-w-0">
-                <div
-                  className="w-11 h-11 rounded-[13px] flex items-center justify-center flex-shrink-0 text-xl"
-                  style={{ backgroundColor: 'var(--accent)', boxShadow: 'var(--shadow-1)' }}
-                >
-                  {nextUp.unit.emoji}
-                </div>
-                <div className="min-w-0">
-                  <p className="text-[0.68rem] font-semibold text-muted uppercase tracking-wider">Continue</p>
-                  <p className="font-semibold text-sm text-primary truncate">{nextUp.lesson.title}</p>
-                  <p className="text-xs text-muted truncate">{describeStep(nextUp) ?? nextUp.unit.title}</p>
-                </div>
-              </div>
-              <span
-                className="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0"
-                style={{ backgroundColor: 'var(--accent-tint)', color: 'var(--accent)' }}
-              >
-                <ChevronRight size={18} strokeWidth={2.5} />
-              </span>
-            </motion.div>
-          </Link>
-        </div>
-      )}
-
-      {/* "Up Next" — desktop only; mobile gets the Continue CTA above */}
+      <div className="line mb-6">
+        <div><h1 className="text-4xl mb-2">Learn French</h1>
+        <p className="text-secondary">{UNITS.length} units from first sounds to B2.</p></div>
+        <div className="w-36 text-sm">{completedLessons.length} of {totalLessons} lessons<ProgressBar value={overallProgress} height={7}/></div>
+      </div>
       {todoItems.length > 0 && onboardingDone && (
         <div
-          className="card hidden sm:block overflow-hidden mb-6"
+          className="card block overflow-hidden mb-6"
         >
           <UpNextList items={todoItems} />
         </div>
       )}
-
-      <Link to="/notebook" className="card p-4 flex items-center justify-between gap-3 no-underline mb-5">
-        <div><p className="text-sm font-semibold text-primary">Mistakes notebook</p><p className="text-xs text-muted">Revisit corrections, practice again, and save them to review.</p></div>
-        <ArrowRight size={16} style={{ color: 'var(--accent)' }} className="flex-shrink-0" />
-      </Link>
 
       <A1Banner />
 
@@ -106,7 +70,7 @@ export function Home() {
       {preparingForExam && (
         <Link to="/exam" className="no-underline block mb-4">
           <motion.div whileTap={{ scale: 0.98 }} transition={TAP_TRANSITION} className="card p-4 flex items-center gap-3">
-            <span className="text-2xl" aria-hidden>🎓</span>
+            <BookOpen size={20}/>
             <div className="flex-1">
               <p className="text-sm font-semibold text-primary">DELF Prep</p>
               <p className="text-xs text-muted">Practice listening, reading, writing and speaking for the DELF.</p>
@@ -115,23 +79,6 @@ export function Home() {
           </motion.div>
         </Link>
       )}
-
-      {/* Focus mode — Pomodoro study timer (moved out of the crowded nav) */}
-      <Link to="/focus" className="no-underline block mb-4">
-        <motion.div whileTap={{ scale: 0.98 }} transition={TAP_TRANSITION} className="card p-4 flex items-center gap-3">
-          <div
-            className="w-10 h-10 rounded-[12px] flex items-center justify-center flex-shrink-0"
-            style={{ backgroundColor: 'var(--accent-tint)', color: 'var(--accent)' }}
-          >
-            <Timer size={18} />
-          </div>
-          <div className="flex-1">
-            <p className="text-sm font-semibold text-primary">Focus mode</p>
-            <p className="text-xs text-muted">Pomodoro timer with a French word of the moment.</p>
-          </div>
-          <ChevronRight size={16} className="text-muted" />
-        </motion.div>
-      </Link>
 
       {/* Review banner */}
       <AnimatePresence mode="wait">
@@ -199,7 +146,7 @@ export function Home() {
                     className="w-8 h-8 rounded-[10px] flex items-center justify-center text-base flex-shrink-0"
                     style={{ backgroundColor: `color-mix(in srgb, ${unit.color} 15%, transparent)` }}
                   >
-                    {unit.emoji}
+                    {UNITS.indexOf(unit)+1}
                   </span>
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-semibold text-primary truncate">{lesson.title}</p>
@@ -212,31 +159,6 @@ export function Home() {
           </div>
         </div>
       )}
-
-      {/* Hero */}
-      <div
-        className="mb-10 text-center"
-      >
-        <h1 className="font-display text-4xl md:text-5xl font-bold text-primary mb-3">
-          You've been teleported
-          <br />
-          <span className="french-word">to France.</span>
-        </h1>
-        <p className="text-secondary text-lg max-w-xl mx-auto">
-          {UNITS.length} units of practical French — from your very first sound to arguing about it in B2.
-          Funny. Skippable. Honest about how weird French is.
-        </p>
-
-        {completedLessons.length > 0 && (
-          <div className="mt-6 max-w-xs mx-auto">
-            <div className="flex justify-between text-xs text-muted mb-1.5">
-              <span>Overall progress</span>
-              <span className="font-bold">{overallProgress}%</span>
-            </div>
-            <ProgressBar value={overallProgress} height={8} />
-          </div>
-        )}
-      </div>
 
       {/* Bookmarked lessons */}
       {bookmarkDetails.length > 0 && (
@@ -252,7 +174,7 @@ export function Home() {
                 to={`/unit/${unit.slug}/lesson/${lesson.id}`}
                 className="no-underline chip ios-press hover:bg-[var(--bg-card-hover)]"
               >
-                <span>{unit.emoji}</span>
+                <span>{UNITS.indexOf(unit)+1}</span>
                 <span>{lesson.title}</span>
               </Link>
             ))}

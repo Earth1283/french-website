@@ -26,6 +26,9 @@ export function ClassroomPrivacyNotice() {
         your score. They can also see, for the whole class at once, which questions students commonly get
         wrong — as a chart of counts, not a list of who missed what.
       </Row>
+      <Row icon={<Lock size={13} />} title="Assignment messages">
+        Questions and replies are visible to you and the teachers of that class. Other students cannot read them.
+      </Row>
       <Row icon={<Flag size={13} />} title="If you flag a question">
         Your name is attached to it — flags go straight to your teacher on purpose, so that one's not
         anonymous.

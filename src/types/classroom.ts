@@ -104,6 +104,7 @@ export interface ClassroomContent {
 export type ClassRole = 'owner' | 'co_teacher';
 
 export interface ClassInfo {
+  workspace?: string;
   id: string;
   teacher_id: string;
   name: string;
@@ -123,6 +124,8 @@ export interface ClassTeacher {
 }
 
 export interface AssignmentInfo {
+  module?: string;
+  release_at?: string | null;
   id: string;
   class_id: string;
   content_id: string;

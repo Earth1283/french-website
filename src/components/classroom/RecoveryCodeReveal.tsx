@@ -21,7 +21,7 @@ export function RecoveryCodeReveal({ code, email, backendUrl, onDone, doneLabel 
 
   function download() {
     const body = [
-      'Oh Non! Le French Website — Classroom Recovery Code',
+      'Bonjour Survival — Classroom Recovery Code',
       `Account: ${email}`,
       backendUrl ? `Server: ${backendUrl}` : null,
       `Generated: ${new Date().toISOString()}`,

@@ -149,3 +149,48 @@ describe('deleting content', () => {
     expect(editRes.status).toBe(404);
   });
 });
+
+it('preserves populated version 11 classrooms and verifies the recovery copy', async () => {
+  const { studentToken, assignmentId } = await setupClassroom();
+  await request(app)
+    .post('/api/student/assignments/' + assignmentId + '/attempts')
+    .set('Authorization', 'Bearer ' + studentToken)
+    .send({ responses: [{ index: 0, answerGiven: 'Bonjour' }] });
+  const { default: Database } = await import('better-sqlite3');
+  const { runMigrations } = await import('../src/db/migrate.js');
+  const { dirname, join } = await import('node:path');
+  const { readdirSync } = await import('node:fs');
+  const dir = dirname(db.name);
+  const path = join(dir, 'upgrade.sqlite3');
+  await db.backup(path);
+  const fixture = new Database(path);
+  fixture.exec(`DROP TABLE assignment_notes;
+    ALTER TABLE classes DROP COLUMN workspace;
+    ALTER TABLE assignments DROP COLUMN module;
+    ALTER TABLE assignments DROP COLUMN release_at;
+    DELETE FROM schema_migrations WHERE name='012_workspace.sql'`);
+  function snapshot(database: Database.Database) {
+    return [
+      'teachers',
+      'students',
+      'classes',
+      'class_teachers',
+      'enrollments',
+      'content_items',
+      'assignments',
+      'attempts',
+    ].map((table) => database.prepare('SELECT * FROM ' + table).all());
+  }
+  const before = snapshot(fixture);
+  expect(before.every((rows) => rows.length === 1)).toBe(true);
+  runMigrations(fixture);
+  runMigrations(fixture);
+  expect(snapshot(fixture)).toMatchObject(before);
+  expect(fixture.pragma('foreign_key_check')).toEqual([]);
+  fixture.close();
+  const backups = readdirSync(dir).filter((n) => n.startsWith('upgrade.sqlite3.before-'));
+  expect(backups).toHaveLength(1);
+  const backup = new Database(join(dir, backups[0]), { readonly: true });
+  expect(snapshot(backup)).toEqual(before);
+  backup.close();
+});

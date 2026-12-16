@@ -115,5 +115,12 @@ test('teacher creates a class, student joins and completes an assignment', async
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Renamed Class' })).toBeVisible();
 
+  await page.goto("/#/workspace/grades");
+  await expect(page.getByRole("table")).toContainText("Playwright Student");
+  await expect(page.getByRole("table")).toContainText("100%");
+  await studentPage.goto("/#/");
+  await expect(studentPage.getByRole("heading", {name: "My classes"})).toBeVisible();
+  await studentPage.getByRole("link", {name: /Renamed Class/}).click();
+  await expect(studentPage.getByRole("button", {name: "Classwork"})).toBeVisible();
   await studentContext.close();
 });

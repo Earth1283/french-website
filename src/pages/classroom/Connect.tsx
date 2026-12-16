@@ -10,12 +10,22 @@ export function Connect() {
   const { backendUrl, certTrusted, recentBackendUrls, setConnection, markCertTrusted, forgetBackend } =
     useClassroomStore();
 
-  const [urlDraft, setUrlDraft] = useState(backendUrl ?? '');
+  const params=new URLSearchParams(location.hash.split('?')[1])
+  const invite=params.get('server')
+  const [urlDraft, setUrlDraft] = useState(invite || backendUrl || '');
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   function connect(url: string) {
     if (!url.trim()) return;
+    try {
+      const parsed=new URL(url)
+      if(parsed.protocol!=='https:'||parsed.username||parsed.password||parsed.search||parsed.hash)throw Error()
+    } catch {setError('Enter an HTTPS classroom server address.');return}
+    if(invite===url && params.has('code')){
+      sessionStorage.setItem('join:'+url.replace(/\/+$/,''),params.get('code')!)
+      if(backendUrl===url && certTrusted){navigate('/classes');return}
+    }
     setConnection(url);
     setError(null);
   }
@@ -38,7 +48,7 @@ export function Connect() {
     }
   }
 
-  if (backendUrl && !certTrusted) {
+  if (backendUrl && !certTrusted && (!invite||backendUrl===invite)) {
     return (
       <div className="max-w-xl mx-auto px-4 py-10">
         <div>
@@ -100,11 +110,11 @@ export function Connect() {
 
   return (
     <div className="max-w-xl mx-auto px-4 py-10">
-      <div>
-        <h1 className="text-3xl font-bold text-primary mb-1">Connect to a Class</h1>
-        <p className="text-secondary text-sm font-display italic">Votre professeur a l'adresse.</p>
+      <div className="line">
+        <div><h1 className="text-4xl mb-1">Join a class</h1>
+        <p className="text-secondary">Connect to your school’s classroom server.</p></div>
+        <i className="art art2"/>
       </div>
-
       <div
         className="card p-5 mt-6 space-y-4"
       >
@@ -115,9 +125,8 @@ export function Connect() {
           >
             <ServerCog size={17} style={{ color: 'var(--accent)' }} />
           </span>
-          <p className="text-xs text-muted leading-relaxed">
-            Your teacher runs their own classroom server and can give you its address — ask them for it,
-            or if you're the teacher, see your server's terminal output after starting it.{' '}
+          <p className="text-sm text-secondary leading-relaxed">
+            Enter the address your teacher shared. Teaching a class?{' '}
             <a
               href="https://github.com/Earth1283/french-website/blob/main/server/SETUP.md"
               target="_blank"
@@ -129,6 +138,8 @@ export function Connect() {
           </p>
         </div>
 
+        {error&&<p role="alert">{error}</p>}
+        {invite&&<p>Confirm this server address with your teacher before signing in.</p>}
         <input
           value={urlDraft}
           onChange={(e) => setUrlDraft(e.target.value)}

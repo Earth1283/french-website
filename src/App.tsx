@@ -4,14 +4,11 @@ import { MotionConfig } from 'framer-motion';
 import { BASE_TRANSITION } from './utils/motion';
 import { useProgressStore } from './stores/progressStore';
 import { useIdlePreload } from './hooks/useIdlePreload';
-import { Navbar } from './components/layout/Navbar';
-import { BottomNav } from './components/layout/BottomNav';
+import { Shell, Dashboard } from './pages/Dashboard';
+import { Workspace } from './pages/Workspace';
 import { PageTransition } from './components/layout/PageTransition';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { TeacherClassroomBar } from './components/classroom/TeacherClassroomBar';
-// Landing is the root front door — eager so it paints with no Suspense flash.
-import { Landing } from './pages/Landing';
-
 // Import thunks are shared between lazy() and the idle preloader so a
 // preloaded chunk is already in the module cache when the route renders.
 const loadHome = () => import('./pages/Home');
@@ -96,14 +93,12 @@ const ACCENT_HOVER: Record<string, string> = {
   '#0EA5E9': '#0284c7',
 };
 
-// Full-bleed ambient pages (Landing "/", Focus "/focus") are rendered outside
-// the app chrome and the page transition. Each handles its own entrance.
+// Focus mode uses a full-bleed layout.
 function AmbientRoutes() {
   return (
     <ErrorBoundary>
-      <Suspense fallback={null}>
+      <Suspense fallback={<div role="status" className="p-8 text-center text-secondary">Loading…</div>}>
         <Routes>
-          <Route path="/" element={<Landing />} />
           <Route path="/focus" element={<Focus />} />
         </Routes>
       </Suspense>
@@ -115,8 +110,10 @@ function AnimatedRoutes() {
   const location = useLocation();
   return (
     <ErrorBoundary>
-      <Suspense fallback={null}>
+      <Suspense fallback={<div role="status" className="p-8 text-center text-secondary">Loading…</div>}>
         <Routes location={location} key={location.pathname}>
+          <Route path="/" element={<Dashboard />} />
+          <Route path="/workspace/*" element={<Workspace />} />
           <Route path="/learn" element={<PageTransition keyProp="/learn"><Home /></PageTransition>} />
           <Route path="/unit/:slug" element={<PageTransition keyProp="unit"><UnitDetail /></PageTransition>} />
           <Route path="/unit/:slug/lesson/:lessonId" element={<PageTransition keyProp="lesson"><Lesson /></PageTransition>} />
@@ -154,12 +151,11 @@ function AnimatedRoutes() {
 function AppContent() {
   const darkMode = useProgressStore(s => s.darkMode);
   const accentColor = useProgressStore(s => s.accentColor);
-  const appleMode = useProgressStore(s => s.appleMode);
   const reducedGpu = useProgressStore(s => s.reducedGpu);
   const { pathname } = useLocation();
 
   // Ambient full-bleed surfaces hide the app chrome and the padded layout.
-  const isAmbient = pathname === '/' || pathname === '/focus';
+  const isAmbient = pathname === '/focus';
 
   // After a few seconds of inactivity, warm the remaining route chunks
   useIdlePreload(IDLE_PRELOAD_ORDER);
@@ -174,13 +170,9 @@ function AppContent() {
   }, [darkMode]);
 
   useEffect(() => {
-    document.documentElement.style.setProperty('--accent', accentColor);
+    document.documentElement.style.setProperty('--accent', accentColor === '#E63946' ? '#c54030' : accentColor);
     document.documentElement.style.setProperty('--accent-hover', ACCENT_HOVER[accentColor] ?? accentColor);
   }, [accentColor]);
-
-  useEffect(() => {
-    document.documentElement.classList.toggle('apple-mode', appleMode);
-  }, [appleMode]);
 
   // Ambient pages get a bare, chrome-less shell; everything else gets the app
   // chrome (nav + padded main) with the animated route transitions.
@@ -192,12 +184,12 @@ function AppContent() {
         </div>
       ) : (
         <div className="min-h-screen" style={{ backgroundColor: 'var(--bg)' }}>
-          <Navbar />
-          <main className={reducedGpu ? 'pb-16 sm:pb-0' : 'pb-28 sm:pb-0'}>
-            <TeacherClassroomBar />
-            <AnimatedRoutes />
-          </main>
-          <BottomNav />
+          <Shell>
+            <main className={reducedGpu ? 'pb-16 sm:pb-0' : 'pb-28 sm:pb-0'}>
+              <TeacherClassroomBar />
+              <AnimatedRoutes />
+            </main>
+          </Shell>
         </div>
       )}
     </MotionConfig>

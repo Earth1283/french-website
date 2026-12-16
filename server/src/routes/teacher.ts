@@ -780,3 +780,61 @@ teacherRouter.post('/bank/delete', (req, res) => {
   }
   res.json({ removed: deleteBankQuestions(req.teacherId!, parsed.data.ids) });
 });
+
+teacherRouter.route('/assignments/:id/notes').all((req, res) => {
+  const a = getAssignmentById(req.params.id);
+  if (!a || !accessibleClass(req, a.class_id)) {
+    res.sendStatus(404);
+    return;
+  }
+  if (req.method === 'POST') {
+    const { message, studentId } = req.body ?? {};
+    if (
+      typeof message !== 'string' ||
+      !message.trim() ||
+      message.length > 2000 ||
+      typeof studentId !== 'string' ||
+      !db.prepare('SELECT 1 FROM enrollments WHERE class_id=? AND student_id=?').get(a.class_id, studentId)
+    ) {
+      res.sendStatus(400);
+      return;
+    }
+    db.prepare(
+      "INSERT INTO assignment_notes(assignment_id,student_id,author,message) VALUES(?,?,'Teacher',?)",
+    ).run(a.id, studentId, message.trim());
+  }
+  res.json({
+    notes: db
+      .prepare(
+        'SELECT n.*,s.name FROM assignment_notes n JOIN students s ON s.id=n.student_id WHERE assignment_id=? ORDER BY n.id',
+      )
+      .all(a.id),
+  });
+});
+
+teacherRouter.get('/assignments/:id/preview', (req, res) => {
+  const assignment = getAssignmentById(req.params.id);
+  if (!assignment || !accessibleClass(req, assignment.class_id)) {
+    res.sendStatus(404);
+    return;
+  }
+  const content = getContentById(assignment.content_id);
+  if (!content) {
+    res.sendStatus(404);
+    return;
+  }
+  const body = hydrateContentBody(content);
+  if (body.kind === 'writing') delete body.modelAnswer;
+  res.json({
+    assignment,
+    content: { title: content.title, subtitle: content.subtitle, kind: content.kind, body },
+    previousAttempt: null,
+    policy: {
+      effectiveDueAt: assignment.due_at,
+      attemptsUsed: 0,
+      attemptsAllowed: assignment.max_attempts,
+      attemptsLeft: assignment.max_attempts,
+      closed: null,
+    },
+  });
+});

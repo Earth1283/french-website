@@ -32,7 +32,14 @@ export const useClassroomStore = create<ClassroomStore>()(
       setConnection: (backendUrl) => {
         const trimmed = backendUrl.trim().replace(/\/+$/, '');
         const recent = [trimmed, ...get().recentBackendUrls.filter((u) => u !== trimmed)].slice(0, 5);
-        set({ backendUrl: trimmed, certTrusted: false, role: null, token: null, profile: null, recentBackendUrls: recent });
+        set({
+          backendUrl: trimmed,
+          certTrusted: false,
+          role: null,
+          token: null,
+          profile: null,
+          recentBackendUrls: recent,
+        });
       },
 
       markCertTrusted: () => set({ certTrusted: true }),
@@ -46,6 +53,13 @@ export const useClassroomStore = create<ClassroomStore>()(
       forgetBackend: () =>
         set({ backendUrl: null, certTrusted: false, role: null, token: null, profile: null }),
     }),
-    { name: 'french-classroom' }
-  )
+    {
+      name:
+        import.meta.env.DEV &&
+        import.meta.env.VITE_CLASS_PREVIEW &&
+        new URLSearchParams(location.search).has('demo')
+          ? 'french-classroom-demo'
+          : 'french-classroom',
+    },
+  ),
 );

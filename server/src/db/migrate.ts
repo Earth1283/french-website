@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type Database from 'better-sqlite3';
+import Database from 'better-sqlite3';
 
 const MIGRATIONS_DIR = join(dirname(fileURLToPath(import.meta.url)), 'migrations');
 
@@ -20,6 +20,17 @@ export function runMigrations(db: Database.Database): void {
   const files = readdirSync(MIGRATIONS_DIR)
     .filter((f) => f.endsWith('.sql'))
     .sort();
+
+  if (!db.memory && applied.size && files.some(file => !applied.has(file))) {
+    const backup = db.name + '.before-' + Date.now() + '.sqlite3';
+    db.prepare('VACUUM INTO ?').run(backup);
+    const copy = new Database(backup, { readonly: true });
+    try {
+      if (copy.pragma('integrity_check', { simple: true }) !== 'ok') throw new Error('Invalid migration backup');
+    } finally {
+      copy.close();
+    }
+  }
 
   for (const file of files) {
     if (applied.has(file)) continue;

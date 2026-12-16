@@ -1,3 +1,4 @@
+import {Invite} from './WorkspaceTools';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
@@ -342,6 +343,8 @@ export function ClassDetail() {
 
       {activeTab === 'overview' && (
         <div className="space-y-6">
+          <Link className="outlineBtn" to={"/workspace/course/"+cls.id}>Class workspace</Link> <Link className="outlineBtn" to={"/workspace/preview/"+cls.id}>Student preview</Link>
+          <Invite cls={cls}/>
           <ClassOverview classId={cls.id} className={cls.name} students={attention} />
           {classId && <AnnouncementsManager classId={classId} />}
           {roster?.length === 0 && assignments?.length === 0 && (

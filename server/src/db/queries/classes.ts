@@ -67,7 +67,8 @@ export function getClassByJoinCode(joinCode: string): ClassRow | undefined {
   return prepare('SELECT * FROM classes WHERE join_code = ?').get(joinCode) as ClassRow | undefined;
 }
 
-export function updateClass(id: string, fields: { name?: string; archived?: boolean }): ClassRow | undefined {
+export function updateClass(id: string, fields: { name?: string; archived?: boolean; workspace?: object }): ClassRow | undefined {
+  if (fields.workspace) prepare('UPDATE classes SET workspace = ? WHERE id = ?').run(JSON.stringify(fields.workspace),id);
   if (fields.name !== undefined) {
     prepare('UPDATE classes SET name = ? WHERE id = ?').run(fields.name, id);
   }
