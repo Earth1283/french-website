@@ -1,0 +1,1 @@
+import{a as e}from"./chunk-Cyuzqnbw.js";import{r as t}from"./createLucideIcon-C90DVW8J.js";import{nt as n,rt as r,tt as i}from"./index-Bg_LWEUm.js";var a=e(t(),1);function o(){!n.current&&i();let[e]=(0,a.useState)(r.current);return e}export{o as t};

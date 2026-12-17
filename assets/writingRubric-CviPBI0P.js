@@ -1,0 +1,1 @@
+var e=[`task`,`coherence`,`sociolinguistic`,`lexicon`,`morphosyntax`],t={a1:[0,.5,2,3],a2:[0,.5,1.5,2.5],b1:[0,1,3,5],b2:[0,1,3,5]};function n(n){return t[n][3]*e.length}function r(n,r){return e.reduce((e,i)=>e+t[n][r[i]],0)}function i(e){return e.split(/\s+/).filter(e=>/[\p{L}\p{N}]/u.test(e)).length}function a(e,t){return e<t/2}export{n as a,a as i,e as n,r as o,i as r,t};

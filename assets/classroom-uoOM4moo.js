@@ -1,0 +1,1 @@
+var e=[`A1`,`A2`,`B1`,`B2`,`C1`,`C2`];function t(e){return e.kind===`lesson`?e.exercises:e.kind===`reading`?e.questions:e.kind===`quiz`?e.items.map(e=>({type:e.type,prompt:e.prompt,answer:e.answer,options:e.options,hint:e.hint})):[]}export{t as n,e as t};

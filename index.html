@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <link rel="canonical" href="https://earth1283.github.io/french-website/">
+    <meta property="og:url" content="https://earth1283.github.io/french-website/">
+    <meta property="og:image" content="https://earth1283.github.io/french-website/og-image.png">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:image" content="https://earth1283.github.io/french-website/og-image.png">
+
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/french-website/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Bonjour Survival — French for the Suddenly Teleported</title>
+    <meta name="description" content="Learn practical French fast. Funny, modern, and actually useful if you find yourself in France." />
+
+    <!-- Open Graph -->
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Bonjour Survival — French for the Suddenly Teleported" />
+    <meta property="og:description" content="Learn practical French fast. 32 units, spaced repetition, AI conversation practice — funny and actually useful if you find yourself in France." />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:site_name" content="Bonjour Survival" />
+
+    <!-- Twitter / X Card -->
+    <meta name="twitter:title" content="Bonjour Survival — French for the Suddenly Teleported" />
+    <meta name="twitter:description" content="Learn practical French fast. 32 units, spaced repetition, AI conversation practice — funny and actually useful." />
+
+    <!-- PWA / Theme -->
+    <meta name="theme-color" content="#E63946" />
+    <link rel="manifest" href="/french-website/manifest.json" />
+    <link rel="apple-touch-icon" href="/french-website/apple-touch-icon.png" />
+
+
+    <style>
+      #boot {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #FAF7F0;
+        z-index: 99999;
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', sans-serif;
+        transition: opacity 0.45s ease;
+      }
+      #boot.boot-dark { background: #0f1117; }
+      #boot.boot-out { opacity: 0; pointer-events: none; }
+
+      #boot-inner { text-align: center; width: min(280px, 78vw); }
+
+      #boot-flag { font-size: 2.4rem; margin-bottom: 0.65rem; line-height: 1; }
+
+      #boot-title {
+        font-size: 1.05rem;
+        font-weight: 600;
+        color: #1a1f3a;
+        letter-spacing: -0.02em;
+        margin-bottom: 1.75rem;
+      }
+      #boot.boot-dark #boot-title { color: #eef0f7; }
+
+      #boot-track {
+        height: 3px;
+        background: #E8E4DB;
+        border-radius: 9999px;
+        overflow: hidden;
+        margin-bottom: 0.55rem;
+      }
+      #boot.boot-dark #boot-track { background: #2a3050; }
+
+      #boot-fill {
+        height: 100%;
+        border-radius: 9999px;
+        width: 35%;
+        transition: width 0.5s cubic-bezier(0.25, 1, 0.5, 1);
+      }
+
+      #boot-status {
+        font-size: 0.7rem;
+        letter-spacing: 0.02em;
+        color: #999;
+        height: 1em;
+      }
+    </style>
+    <script type="module" crossorigin src="/french-website/assets/index-Bg_LWEUm.js"></script>
+    <link rel="modulepreload" crossorigin href="/french-website/assets/chunk-Cyuzqnbw.js">
+    <link rel="modulepreload" crossorigin href="/french-website/assets/createLucideIcon-C90DVW8J.js">
+    <link rel="modulepreload" crossorigin href="/french-website/assets/middleware-C0Qup30Q.js">
+    <link rel="modulepreload" crossorigin href="/french-website/assets/unitCatalog-Bn3WoMXe.js">
+    <link rel="modulepreload" crossorigin href="/french-website/assets/units-qCG7REKi.js">
+    <link rel="modulepreload" crossorigin href="/french-website/assets/notebookStore-qlfip55p.js">
+    <link rel="modulepreload" crossorigin href="/french-website/assets/streak-dqKsjSM8.js">
+    <link rel="modulepreload" crossorigin href="/french-website/assets/progressStore-CwuA4VJG.js">
+    <link rel="modulepreload" crossorigin href="/french-website/assets/irt-ChFqYg6v.js">
+    <link rel="modulepreload" crossorigin href="/french-website/assets/learningPath-0h6WLZMg.js">
+    <link rel="modulepreload" crossorigin href="/french-website/assets/classroomStore-odr8HZpC.js">
+    <link rel="stylesheet" crossorigin href="/french-website/assets/index-CMsrUzDu.css">
+  </head>
+  <body>
+    <!-- Loading screen — shown immediately, dismissed by React on first mount -->
+    <div id="boot">
+      <div id="boot-inner">
+        <div id="boot-flag" style="background:linear-gradient(90deg,#315d93 33%,white 33% 67%,#e75942 67%);width:42px;height:28px;border-radius:4px;margin:0 auto 12px"></div>
+        <div id="boot-title">Bonjour Survival</div>
+        <div id="boot-track"><div id="boot-fill"></div></div>
+        <div id="boot-status">Starting up…</div>
+      </div>
+    </div>
+
+    <script>
+      (function () {
+        var boot = document.getElementById('boot');
+        var fill = document.getElementById('boot-fill');
+        var statusEl = document.getElementById('boot-status');
+        var pct = 35;
+
+        // Read stored preferences so the loading screen matches the user's theme
+        var stored = {};
+        try { stored = JSON.parse(localStorage.getItem('french-progress') || '{}'); } catch (_) {}
+        var state = stored.state || {};
+        var dark = !!state.darkMode;
+        var accent = (typeof state.accentColor === 'string' && state.accentColor.startsWith('#'))
+          ? state.accentColor : '#E63946';
+
+        if (dark) boot.classList.add('boot-dark');
+        fill.style.backgroundColor = accent;
+
+        function advance(p, msg) {
+          if (p > pct) {
+            pct = p;
+            fill.style.width = pct + '%';
+          }
+          if (msg) statusEl.textContent = msg;
+        }
+
+        // Called by React on first mount
+        window.__bootReady = function () {
+          advance(100, 'Prêt !');
+          setTimeout(function () {
+            boot.classList.add('boot-out');
+            setTimeout(function () { boot.remove(); }, 500);
+          }, 150);
+        };
+      })();
+    </script>
+
+    <div id="root"></div>
+  </body>
+</html>
