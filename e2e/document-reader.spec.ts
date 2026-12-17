@@ -52,6 +52,12 @@ test('PDF upload renders selectable text and restores the page, including on a p
   await page.goto('/#/reading');
   await page.getByLabel('Choose PDF or EPUB').setInputFiles({ name: 'Paris.PDF', mimeType: 'application/pdf', buffer: pdfFixture() });
   await expect(page.getByRole('region', { name: 'PDF page viewer' })).toContainText('Bonjour Paris');
+  const viewer = page.getByRole('region', { name: 'PDF page viewer' });
+  await viewer.evaluate(el => el.scrollTo(0, el.scrollHeight));
+  await expect(page.getByLabel('Page number')).toHaveValue('2');
+  await expect(viewer.locator('.reader-pdf-paper').last()).toBeInViewport();
+  await page.getByRole('button', { name: 'Previous page' }).click();
+  await expect(page.getByLabel('Page number')).toHaveValue('1');
   await page.getByLabel('Zoom', { exact: true }).selectOption('page');
   await page.getByRole('button', { name: 'Next page' }).click();
   await expect(page.getByRole('region', { name: 'PDF page viewer' })).toContainText('Au revoir Paris');

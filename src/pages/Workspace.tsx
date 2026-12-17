@@ -1,3 +1,4 @@
+import { Textbooks } from '../components/reader/Textbooks';
 import { createContext, useContext, useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { ArrowRight, ChevronRight, ChevronLeft } from 'lucide-react';
@@ -526,7 +527,7 @@ export function Workspace() {
                 <ArrowRight />
               </a>
             ))}
-          {tab === 'Materials' && !style.materials.length && <p>No materials yet.</p>}
+          {tab === 'Materials' && <Textbooks course={course} preview={preview} />}
         </>
       )}
       {(page === 'grades' || tab === 'Gradebook') &&

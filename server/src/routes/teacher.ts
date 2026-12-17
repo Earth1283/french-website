@@ -1,3 +1,4 @@
+import { textbooks } from './textbooks.js';
 import { randomBytes } from 'node:crypto';
 import type { Request, Response } from 'express';
 import { Router } from 'express';
@@ -99,6 +100,7 @@ import {
 
 export const teacherRouter = Router();
 teacherRouter.use(requireTeacher);
+teacherRouter.use('/textbooks', textbooks('teacher'));
 
 function accessibleClass(req: Request, classId: string): { cls: ClassRow; role: ClassRole } | null {
   const cls = getClassById(classId);

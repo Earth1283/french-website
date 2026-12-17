@@ -294,3 +294,33 @@ it('keeps scheduled tasks private and previews free of attempts', async () => {
     .set('Authorization', s);
   expect(notes.body.notes).toHaveLength(2);
 });
+
+describe('class textbooks', () => {
+  it('shares byte ranges only with class members and revokes access on removal', async () => {
+    const { teacher, student, cls } = await setup();
+    const other = await registerTeacher('outside@example.com');
+    const outsider = await registerStudent('outside-student@example.com');
+    const path = '/api/teacher/textbooks/class/' + cls.id;
+    const pdf = Buffer.from('%PDF-1.5\ntextbook');
+    const upload = (token: string, data: Buffer) => request(app).post(path + '?title=Paris&format=pdf')
+      .set('Authorization', 'Bearer ' + token).type('application/octet-stream').send(data);
+    await upload(other, pdf).expect(404);
+    await upload(teacher, Buffer.from('invalid')).expect(400);
+    const { body: { id } } = await upload(teacher, pdf).expect(201);
+    const list = '/api/student/textbooks';
+    const file = list + '/' + id + '/file';
+    const get = (url: string, token = student.token) => request(app).get(url).set('Authorization', 'Bearer ' + token);
+    expect((await get(list)).body.books).toEqual([{ id, title: 'Paris', className: cls.name, classId: cls.id, size: pdf.length, format: 'pdf' }]);
+    expect((await get(list, outsider.token)).body.books).toEqual([]);
+    await get(file, outsider.token).expect(404);
+    await get(file).set('Range', 'bytes=0-4').expect(206).expect('Content-Range', 'bytes 0-4/' + pdf.length).expect(pdf.subarray(0, 5));
+    await get(file).set('Range', 'bytes=300-').expect(416);
+    await request(app).post('/api/student/enroll').set('Authorization', 'Bearer ' + outsider.token).send({ joinCode: cls.join_code }).expect(201);
+    await get(file, outsider.token).expect(200).expect(pdf);
+    await request(app).delete('/api/student/classes/' + cls.id).set('Authorization', 'Bearer ' + outsider.token).expect(204);
+    await get(file, outsider.token).expect(404);
+    await request(app).delete(path + '/' + id).set('Authorization', 'Bearer ' + other).expect(404);
+    await request(app).delete(path + '/' + id).set('Authorization', 'Bearer ' + teacher).expect(204);
+    await get(file).expect(404);
+  });
+});

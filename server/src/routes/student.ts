@@ -1,3 +1,4 @@
+import { textbooks } from './textbooks.js';
 import {db} from '../db/connection.js';
 import {listClassTeachers} from '../db/queries/classes.js';
 import { Router } from 'express';
@@ -23,6 +24,7 @@ import { createFlagSchema, enrollSchema, submitAttemptSchema } from '../lib/vali
 
 export const studentRouter = Router();
 studentRouter.use(requireStudent);
+studentRouter.use('/textbooks', textbooks('student'));
 
 function policyFor(studentId: string, assignment: AssignmentRow, attemptsUsed: number) {
   const override = getOverride(assignment.id, studentId);

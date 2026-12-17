@@ -29,7 +29,7 @@ async function classroomFetch(path: string, options: RequestInit = {}): Promise<
   if (!backendUrl) throw new ClassroomApiError('Not connected to a classroom server', 0);
 
   const headers = new Headers(options.headers);
-  if (options.body && !(options.body instanceof FormData)) headers.set('Content-Type', 'application/json');
+  if (options.body && !(options.body instanceof FormData) && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
   if (token) headers.set('Authorization', `Bearer ${token}`);
 
   let res: Response;
@@ -84,6 +84,17 @@ export const classroomApi = {
     }),
 
   get: <T>(path: string) => request<T>(path),
+  uploadTextbook: (classId: string, file: File, title: string, format: string) =>
+    request('/api/teacher/textbooks/class/' + classId + '?' + new URLSearchParams({ title, format }), {
+      method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: file,
+    }),
+  textbookBytes: async (path: string, signal: AbortSignal, range?: [number, number]) => {
+    const headers = new Headers();
+    if (range) headers.set('Range', 'bytes=' + range[0] + '-' + (range[1] - 1));
+    const res = await classroomFetch(path, { headers, signal });
+    if (res.status !== (range ? 206 : 200)) throw new ClassroomApiError('Textbook unavailable', res.status);
+    return res.arrayBuffer();
+  },
   saveContentAudio: (path: string, method: 'POST' | 'PUT', content: unknown, audio: File) => {
     const form = new FormData();
     form.set('content', JSON.stringify(content));

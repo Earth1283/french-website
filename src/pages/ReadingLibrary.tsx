@@ -1,3 +1,6 @@
+import { Textbooks } from '../components/reader/Textbooks';
+import { openTextbook, type RemotePdf } from '../services/textbooks';
+import { useClassroomStore } from '../stores/classroomStore';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, ArrowUpFromLine, BookOpen, ChevronRight, FileText, HardDrive, Trash2 } from 'lucide-react';
@@ -13,7 +16,8 @@ const EpubReader = lazy(() => import('../components/reader/EpubReader'));
 
 export function ReadingLibrary() {
   const { documentId } = useParams();
-  return documentId ? <DocumentReader id={documentId} /> : <Library />;
+  const account = useClassroomStore(s => s.backendUrl + ':' + s.role + ':' + s.profile?.id);
+  return documentId ? <DocumentReader key={account + documentId} id={documentId} /> : <Library />;
 }
 
 function FormatIcon({ format, size = 22 }: { format: ReadingFile['format']; size?: number }) {
@@ -111,6 +115,7 @@ function Library() {
           <p>Read your own PDFs and ebooks alongside your French practice.</p>
         </div>
       </header>
+      <Textbooks />
       <input type="file" accept=".pdf,.epub,application/pdf,application/epub+zip" aria-label="Choose PDF or EPUB"
         ref={fileInput} className="sr-only" tabIndex={-1} onChange={event => {
           const file = event.currentTarget.files?.[0];
@@ -181,28 +186,41 @@ function Library() {
           </ul>
         </section>
       )}
-      <p className="reader-device-note"><HardDrive size={15} aria-hidden="true" /> Files and reading positions are saved in this browser.</p>
+      <p className="reader-device-note"><HardDrive size={15} aria-hidden="true" /> Personal files and reading positions are saved in this browser.</p>
     </div>
   );
 }
 
 function DocumentReader({ id }: { id: string }) {
-  const [entry, setEntry] = useState<ReadingFile | null>();
+  const { role, backendUrl, profile } = useClassroomStore();
+  const shared = id.startsWith('textbook-');
+  const key = 'reading:' + backendUrl + ':' + profile?.id + ':' + id;
+  const [entry, setEntry] = useState<ReadingFile | RemotePdf | null>();
   const [error, setError] = useState('');
   const [positionError, setPositionError] = useState(false);
   const remember = useCallback((position: number) => {
+    if (shared) {
+      try { localStorage.setItem(key, String(position)); setPositionError(false); }
+      catch { setPositionError(true); }
+      return;
+    }
     saveReadingPosition(id, position).then(() => setPositionError(false)).catch(() => setPositionError(true));
-  }, [id]);
+  }, [id, shared, key]);
 
   useEffect(() => {
-    let active = true;
-    getReadingFile(id).then(file => {
-      if (active) setEntry(file ?? null);
+    const controller = new AbortController();
+    const result = shared && role
+      ? openTextbook(id.slice('textbook-'.length), role, key, controller.signal)
+      : getReadingFile(id);
+    result.then(file => {
+      if (!controller.signal.aborted) setEntry(file ?? null);
     }).catch(() => {
-      if (active) setError('Your browser couldn’t open the library on this device.');
+      if (!controller.signal.aborted) setError(shared
+        ? 'This textbook is unavailable. Check your classroom connection and enrollment.'
+        : 'Your browser couldn’t open the library on this device.');
     });
-    return () => { active = false; };
-  }, [id]);
+    return () => controller.abort();
+  }, [id, key, shared, role]);
 
   return (
     <div className="reader-document">

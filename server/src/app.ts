@@ -9,7 +9,7 @@ import { teacherRouter } from './routes/teacher.js';
 
 export const app = express();
 
-app.use(cors({ origin: config.corsOrigin, exposedHeaders: ['Content-Type'] }));
+app.use(cors({ origin: config.corsOrigin, exposedHeaders: ['Content-Type', 'Content-Range', 'Accept-Ranges'] }));
 app.use(compression());
 
 // A reading lesson is allowed up to 50 pages of 20,000 characters, which with
