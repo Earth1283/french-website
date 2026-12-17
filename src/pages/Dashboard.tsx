@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import {
   Home,
   BookOpen,
+  BookOpenText,
   GraduationCap,
   BarChart3,
   NotebookPen,
@@ -44,6 +45,7 @@ const study: Item[] = [
   ['Progress', '/profile', BarChart3],
 ];
 const tools: Item[] = [
+  ['Reading', '/reading', BookOpenText],
   ['Notebook', '/notebook', NotebookPen],
   ['Conversation', '/converse', MessagesSquare],
   ['Focus timer', '/focus', Timer],
@@ -76,7 +78,7 @@ export function Shell({ children }: { children: ReactNode }) {
   }, []);
   const dialog = useRef<HTMLDialogElement>(null);
   const teacher = token && role === 'teacher',
-    focus = /\/lesson\/|^\/exam\/|^\/classes\/assignment\/|^\/test$/.test(p);
+    focus = /\/lesson\/|^\/exam\/|^\/classes\/assignment\/|^\/reading\/|^\/test$/.test(p);
   const home: Item = [teacher ? 'Overview' : 'Home', '/', Home];
   const main = [home, ...(token ? classes : []), ...(teacher ? teaching : study)];
   const extra = teacher ? [...study, ...tools] : tools;
@@ -116,6 +118,7 @@ export function Shell({ children }: { children: ReactNode }) {
     const active =
       p === to ||
       (to === '/classes' && /^\/workspace\/(course|preview)\//.test(p)) ||
+      (to === '/reading' && p.startsWith('/reading/')) ||
       (to === '/learn' && p.startsWith('/unit')) ||
       (to === '/classes' && p.startsWith('/classes/') && !p.match(/content|bank/));
     return (
@@ -236,7 +239,7 @@ export function Shell({ children }: { children: ReactNode }) {
           <button className="mobile" aria-label="Open navigation" onClick={() => drawer(true)}>
             <Menu />
           </button>
-          <strong>{[...main, ...extra].find((i) => i[1] === p)?.[0] || 'Bonjour Survival'}</strong>
+          <strong>{[...main, ...extra].find((i) => i[1] === p || (i[1] === '/reading' && p.startsWith('/reading/')))?.[0] || 'Bonjour Survival'}</strong>
           <button className="find" aria-label="Search" onClick={() => show('Search')}>
             <Search />
             <span>Search</span>

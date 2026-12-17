@@ -11,6 +11,7 @@ import { MultipleChoice } from '../../components/lesson/MultipleChoice';
 import { FillInBlank } from '../../components/lesson/FillInBlank';
 import { TranslationChallenge } from '../../components/lesson/TranslationChallenge';
 import { DeepLessonReader } from '../../components/lesson/DeepLessonReader';
+import { RecordingPlayer } from '../../components/classroom/RecordingPlayer';
 import { ListeningPlayer } from '../../components/exam/ListeningPlayer';
 import { ListeningQuestions } from '../../components/exam/ListeningQuestions';
 import { Transcript } from '../../components/exam/Transcript';
@@ -338,11 +339,17 @@ export function Assignment() {
           <p className="text-sm font-semibold text-primary flex-1 truncate">{content.title}</p>
         </div>
         {listeningBody.situation && <p className="text-sm text-secondary" lang="fr">{listeningBody.situation}</p>}
-        <ListeningPlayer script={listeningBody.script} maxPlays={listeningResults ? null : listeningBody.plays} allowRateChange={!!listeningResults} />
+        {listeningBody.audio ? (
+          <RecordingPlayer source={`/api/${preview ? 'teacher' : 'student'}/assignments/${assignmentId}/audio`}
+            maxPlays={listeningResults ? null : listeningBody.plays}
+            allowSeeking={listeningBody.audio.allowSeeking} allowRateChange={!!listeningResults} />
+        ) : (
+          <ListeningPlayer script={listeningBody.script} maxPlays={listeningResults ? null : listeningBody.plays} allowRateChange={!!listeningResults} />
+        )}
         {listeningResults && (
           <div className="card p-4">
             <p className="text-sm font-semibold text-primary">{correct} / {listeningBody.questions.length} correct · +{content.body.xpReward} XP</p>
-            <p className="text-xs text-muted">Saved for your teacher. The transcript is below.</p>
+            <p className="text-xs text-muted">Saved for your teacher.{listeningBody.script.length > 0 && ' The transcript is below.'}</p>
           </div>
         )}
         <ListeningQuestions
@@ -358,7 +365,7 @@ export function Assignment() {
           </Button>
         ) : (
           <>
-            <Transcript script={listeningBody.script} />
+            {listeningBody.script.length > 0 && <Transcript script={listeningBody.script} />}
             <Link to="/classes"><Button variant="secondary" className="w-full">Back to My Classes</Button></Link>
           </>
         )}

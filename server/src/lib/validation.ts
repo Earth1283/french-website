@@ -4,22 +4,35 @@ const email = z.string().trim().toLowerCase().email();
 const password = z.string().min(8, 'Password must be at least 8 characters');
 const name = z.string().trim().min(1).max(120);
 
-export const teacherRegisterSchema = z.object({
-  name,
-  email,
-  password,
-  signupCode: z.string().optional(),
-});
+const username = z.string().trim().toLowerCase().regex(
+  /^[a-z0-9][a-z0-9._-]{2,31}$/,
+  'Use 3–32 letters, numbers, dots, hyphens or underscores',
+);
+const registration = z.object({ name, email: email.optional(), username: username.optional(), password });
+const hasLogin = (data: { username?: string; email?: string }) => !!(data.username || data.email);
+const loginFields = {
+  identifier: z.string().trim().toLowerCase().min(1).max(254).optional(),
+  email: email.optional(),
+};
+function normalizeLogin<T extends { identifier?: string; email?: string }>(data: T) {
+  return { ...data, identifier: data.identifier ?? data.email! };
+}
 
-export const studentRegisterSchema = z.object({
-  name,
-  email,
-  password,
+export const teacherRegisterSchema = registration.extend({ signupCode: z.string().optional() })
+  .refine(hasLogin, { message: 'Choose a username', path: ['username'] });
+export const studentRegisterSchema = registration.refine(hasLogin, { message: 'Choose a username', path: ['username'] });
+export const loginSchema = z.object({ ...loginFields, password: z.string().min(1) })
+  .refine(data => data.identifier || data.email, { message: 'Enter your username or email' }).transform(normalizeLogin);
+export const temporaryPasswordSchema = z.object({
+  identifier: z.string().trim().toLowerCase().min(1).max(254),
+  currentPassword: z.string().min(1),
+  newPassword: password,
 });
-
-export const loginSchema = z.object({
-  email,
-  password: z.string().min(1),
+export const studentLevelSchema = z.enum(['A1', 'A2', 'B1', 'B2', 'C1', 'C2']);
+export type StudentLevel = z.infer<typeof studentLevelSchema>;
+export const batchRegisterStudentsSchema = z.object({
+  students: z.array(z.object({ name, level: studentLevelSchema })).min(1).max(50),
+  temporaryPassword: z.boolean().default(true),
 });
 
 export const createClassSchema = z.object({
@@ -100,8 +113,6 @@ const listeningQuestionSchema = z
     message: 'A multiple-choice answer must be one of its options',
   });
 
-// The script is read aloud by the student's browser (speech synthesis), so
-// only text is stored — no audio files to host.
 const listeningBodySchema = z.object({
   kind: z.literal('listening'),
   level: delfLevel.optional(),
@@ -110,8 +121,8 @@ const listeningBodySchema = z.object({
   plays: z.number().int().min(1).max(3).default(2),
   script: z
     .array(z.object({ speaker: z.string().trim().max(60).optional(), text: z.string().trim().min(1).max(3000) }))
-    .min(1)
     .max(60),
+  audio: z.object({ name: z.string().trim().min(1).max(255), allowSeeking: z.boolean().default(false) }).optional(),
   questions: z.array(listeningQuestionSchema).min(1).max(40),
   xpReward: z.number().int().nonnegative().default(10),
 });
@@ -132,6 +143,9 @@ const writingBodySchema = z.object({
 export const contentBodySchema = z
   .discriminatedUnion('kind', [lessonBodySchema, quizBodySchema, readingBodySchema, listeningBodySchema, writingBodySchema])
   .superRefine((body, ctx) => {
+    if (body.kind === 'listening' && !body.audio && !body.script.length) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['script'], message: 'Add a script or upload an audio file' });
+    }
     if (body.kind !== 'reading') return;
     body.questions.forEach((q, i) => {
       if (q.page !== undefined && q.page > body.pages.length) {
@@ -251,10 +265,10 @@ export const reviewAttemptSchema = z.object({
 });
 
 export const resetWithRecoveryCodeSchema = z.object({
-  email,
+  ...loginFields,
   recoveryCode: z.string().trim().min(1),
   newPassword: password,
-});
+}).refine(data => data.identifier || data.email, { message: 'Enter your username or email' }).transform(normalizeLogin);
 
 export const changePasswordSchema = z.object({
   currentPassword: z.string().min(1),
@@ -267,6 +281,7 @@ export const regenerateRecoveryCodeSchema = z.object({
 
 export const resetStudentPasswordSchema = z.object({
   newPassword: password,
+  temporaryPassword: z.boolean().default(false),
 });
 
 export const createFlagSchema = z.object({
@@ -274,9 +289,8 @@ export const createFlagSchema = z.object({
   reason: z.string().trim().max(500).optional().default(''),
 });
 
-export const addCoTeacherSchema = z.object({
-  email,
-});
+export const addCoTeacherSchema = z.object(loginFields)
+  .refine(data => data.identifier || data.email, { message: 'Enter a username or email' }).transform(normalizeLogin);
 
 export const joinClassAsTeacherSchema = z.object({
   inviteCode: z.string().trim().min(1),

@@ -20,7 +20,7 @@ export function buildGradebookCsv(gradebook: GradebookResponse): string {
 
   const rows = gradebook.roster.map((student) => [
     student.name,
-    student.email,
+    student.email ?? '',
     ...gradebook.assignments.map((a) => cellText(cellsByStudentAndAssignment.get(`${student.id}:${a.id}`))),
     student.completedAssignments > 0 ? String(Math.round(student.averageScore)) : '',
   ]);

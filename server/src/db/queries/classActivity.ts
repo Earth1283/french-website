@@ -3,7 +3,7 @@ import type { ActivityInput } from '../../lib/classInsights.js';
 
 export function getClassActivity(classId: string): ActivityInput {
   const students = prepare(
-    `SELECT s.id, s.name, s.email, e.joined_at AS joinedAt
+    `SELECT s.id, s.name, s.email, s.username, s.level, e.joined_at AS joinedAt
      FROM enrollments e JOIN students s ON s.id = e.student_id
      WHERE e.class_id = ?
      ORDER BY s.name COLLATE NOCASE`

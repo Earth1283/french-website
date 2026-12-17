@@ -8,14 +8,15 @@ import { generateRecoveryCode, hashRecoveryCode, verifyRecoveryCode } from '../l
 import {
   countTeachers,
   createTeacher,
-  getTeacherByEmail,
+  getTeacherByLogin,
   getTeacherById,
   updateTeacherPassword,
   updateTeacherRecoveryCodeHash,
 } from '../db/queries/teachers.js';
 import {
   createStudent,
-  getStudentByEmail,
+  finishTemporaryPassword,
+  getStudentByLogin,
   getStudentById,
   updateStudentPassword,
   updateStudentRecoveryCodeHash,
@@ -27,11 +28,18 @@ import {
   resetWithRecoveryCodeSchema,
   studentRegisterSchema,
   teacherRegisterSchema,
+  temporaryPasswordSchema,
 } from '../lib/validation.js';
 
 export const authRouter = Router();
 
 authRouter.use(authLimiters);
+
+function accountProfile({ id, name, email, username, level }: {
+  id: string; name: string; email: string | null; username: string | null; level?: string | null;
+}) {
+  return { id, name, email, username, ...(level ? { level } : {}) };
+}
 
 function teacherSignupAllowed(signupCode: string | undefined): boolean {
   if (countTeachers() === 0) return true;
@@ -44,15 +52,15 @@ authRouter.post('/teacher/register', async (req, res) => {
     res.status(400).json({ error: parsed.error.flatten() });
     return;
   }
-  const { name, email, password, signupCode } = parsed.data;
+  const { name, email, username, password, signupCode } = parsed.data;
 
   if (!teacherSignupAllowed(signupCode)) {
     res.status(403).json({ error: 'Teacher signup requires an invite code on this server' });
     return;
   }
 
-  if (getTeacherByEmail(email)) {
-    res.status(409).json({ error: 'An account with this email already exists' });
+  if ((email && getTeacherByLogin(email)) || (username && getTeacherByLogin(username))) {
+    res.status(409).json({ error: 'An account with this username or email already exists' });
     return;
   }
 
@@ -68,15 +76,15 @@ authRouter.post('/teacher/register', async (req, res) => {
   }
   let teacher;
   try {
-    teacher = createTeacher(name, email, passwordHash, hashRecoveryCode(recoveryCode));
+    teacher = createTeacher(name, email ?? null, passwordHash, hashRecoveryCode(recoveryCode), username);
   } catch {
-    res.status(409).json({ error: 'An account with this email already exists' });
+    res.status(409).json({ error: 'An account with this username or email already exists' });
     return;
   }
   const token = signToken({ sub: teacher.id, role: 'teacher', tokenVersion: teacher.token_version });
   res
     .status(201)
-    .json({ token, teacher: { id: teacher.id, name: teacher.name, email: teacher.email }, recoveryCode });
+    .json({ token, teacher: accountProfile(teacher), recoveryCode });
 });
 
 authRouter.post('/teacher/login', async (req, res) => {
@@ -85,13 +93,13 @@ authRouter.post('/teacher/login', async (req, res) => {
     res.status(400).json({ error: parsed.error.flatten() });
     return;
   }
-  const teacher = getTeacherByEmail(parsed.data.email);
+  const teacher = getTeacherByLogin(parsed.data.identifier);
   if (!teacher || !await verifyPassword(parsed.data.password, teacher.password_hash)) {
-    res.status(401).json({ error: 'Invalid email or password' });
+    res.status(401).json({ error: 'Invalid username, email or password' });
     return;
   }
   const token = signToken({ sub: teacher.id, role: 'teacher', tokenVersion: teacher.token_version });
-  res.json({ token, teacher: { id: teacher.id, name: teacher.name, email: teacher.email } });
+  res.json({ token, teacher: accountProfile(teacher) });
 });
 
 authRouter.post('/student/register', async (req, res) => {
@@ -100,23 +108,23 @@ authRouter.post('/student/register', async (req, res) => {
     res.status(400).json({ error: parsed.error.flatten() });
     return;
   }
-  const { name, email, password } = parsed.data;
-  if (getStudentByEmail(email)) {
-    res.status(409).json({ error: 'An account with this email already exists' });
+  const { name, email, username, password } = parsed.data;
+  if ((email && getStudentByLogin(email)) || (username && getStudentByLogin(username))) {
+    res.status(409).json({ error: 'An account with this username or email already exists' });
     return;
   }
   const recoveryCode = generateRecoveryCode();
   let student;
   try {
-    student = createStudent(name, email, await hashPassword(password), hashRecoveryCode(recoveryCode));
+    student = createStudent(name, email ?? null, await hashPassword(password), hashRecoveryCode(recoveryCode), { username });
   } catch {
-    res.status(409).json({ error: 'An account with this email already exists' });
+    res.status(409).json({ error: 'An account with this username or email already exists' });
     return;
   }
   const token = signToken({ sub: student.id, role: 'student', tokenVersion: student.token_version });
   res
     .status(201)
-    .json({ token, student: { id: student.id, name: student.name, email: student.email }, recoveryCode });
+    .json({ token, student: accountProfile(student), recoveryCode });
 });
 
 authRouter.post('/student/login', async (req, res) => {
@@ -125,13 +133,44 @@ authRouter.post('/student/login', async (req, res) => {
     res.status(400).json({ error: parsed.error.flatten() });
     return;
   }
-  const student = getStudentByEmail(parsed.data.email);
+  const student = getStudentByLogin(parsed.data.identifier);
   if (!student || !await verifyPassword(parsed.data.password, student.password_hash)) {
-    res.status(401).json({ error: 'Invalid email or password' });
+    res.status(401).json({ error: 'Invalid username, email or password' });
+    return;
+  }
+  if (student.must_change_password) {
+    res.set('Cache-Control', 'no-store').json({ requiresPasswordChange: true });
     return;
   }
   const token = signToken({ sub: student.id, role: 'student', tokenVersion: student.token_version });
-  res.json({ token, student: { id: student.id, name: student.name, email: student.email } });
+  res.json({ token, student: accountProfile(student) });
+});
+
+authRouter.post('/student/set-permanent-password', async (req, res) => {
+  const parsed = temporaryPasswordSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.flatten() });
+    return;
+  }
+  const { identifier, currentPassword, newPassword } = parsed.data;
+  const student = getStudentByLogin(identifier);
+  if (!student?.must_change_password || !await verifyPassword(currentPassword, student.password_hash)) {
+    res.status(401).json({ error: 'Invalid username or temporary password' });
+    return;
+  }
+  if (await verifyPassword(newPassword, student.password_hash)) {
+    res.status(400).json({ error: 'Choose a password that differs from your temporary password.' });
+    return;
+  }
+  const recoveryCode = generateRecoveryCode();
+  const passwordHash = await hashPassword(newPassword);
+  if (!finishTemporaryPassword(student.id, student.token_version, passwordHash, hashRecoveryCode(recoveryCode))) {
+    res.status(409).json({ error: 'Your password changed. Sign in with your latest credentials.' });
+    return;
+  }
+  const updated = getStudentById(student.id)!;
+  const token = signToken({ sub: updated.id, role: 'student', tokenVersion: updated.token_version });
+  res.set('Cache-Control', 'no-store').json({ token, student: accountProfile(updated), recoveryCode });
 });
 
 // Recovery codes are single-use: a successful reset immediately issues a
@@ -143,9 +182,9 @@ authRouter.post('/teacher/reset-with-recovery-code', async (req, res) => {
     res.status(400).json({ error: parsed.error.flatten() });
     return;
   }
-  const teacher = getTeacherByEmail(parsed.data.email);
+  const teacher = getTeacherByLogin(parsed.data.identifier);
   if (!teacher?.recovery_code_hash || !await verifyRecoveryCode(parsed.data.recoveryCode, teacher.recovery_code_hash)) {
-    res.status(401).json({ error: 'Invalid email or recovery code' });
+    res.status(401).json({ error: 'Invalid username, email or recovery code' });
     return;
   }
   updateTeacherPassword(teacher.id, await hashPassword(parsed.data.newPassword));
@@ -153,7 +192,7 @@ authRouter.post('/teacher/reset-with-recovery-code', async (req, res) => {
   updateTeacherRecoveryCodeHash(teacher.id, hashRecoveryCode(recoveryCode));
   const updated = getTeacherById(teacher.id)!;
   const token = signToken({ sub: updated.id, role: 'teacher', tokenVersion: updated.token_version });
-  res.json({ token, teacher: { id: updated.id, name: updated.name, email: updated.email }, recoveryCode });
+  res.json({ token, teacher: accountProfile(updated), recoveryCode });
 });
 
 authRouter.post('/student/reset-with-recovery-code', async (req, res) => {
@@ -162,17 +201,20 @@ authRouter.post('/student/reset-with-recovery-code', async (req, res) => {
     res.status(400).json({ error: parsed.error.flatten() });
     return;
   }
-  const student = getStudentByEmail(parsed.data.email);
+  const student = getStudentByLogin(parsed.data.identifier);
   if (!student?.recovery_code_hash || !await verifyRecoveryCode(parsed.data.recoveryCode, student.recovery_code_hash)) {
-    res.status(401).json({ error: 'Invalid email or recovery code' });
+    res.status(401).json({ error: 'Invalid username, email or recovery code' });
     return;
   }
-  updateStudentPassword(student.id, await hashPassword(parsed.data.newPassword));
+  if (!updateStudentPassword(student.id, await hashPassword(parsed.data.newPassword), false, student.token_version)) {
+    res.status(409).json({ error: 'Your password changed. Sign in with your latest credentials.' });
+    return;
+  }
   const recoveryCode = generateRecoveryCode();
   updateStudentRecoveryCodeHash(student.id, hashRecoveryCode(recoveryCode));
   const updated = getStudentById(student.id)!;
   const token = signToken({ sub: updated.id, role: 'student', tokenVersion: updated.token_version });
-  res.json({ token, student: { id: updated.id, name: updated.name, email: updated.email }, recoveryCode });
+  res.json({ token, student: accountProfile(updated), recoveryCode });
 });
 
 authRouter.post('/teacher/regenerate-recovery-code', requireTeacher, async (req, res) => {
@@ -235,7 +277,10 @@ authRouter.post('/student/change-password', requireStudent, async (req, res) => 
     res.status(401).json({ error: 'Current password is incorrect' });
     return;
   }
-  updateStudentPassword(student.id, await hashPassword(parsed.data.newPassword));
+  if (!updateStudentPassword(student.id, await hashPassword(parsed.data.newPassword), false, student.token_version)) {
+    res.status(409).json({ error: 'Your password changed. Sign in with your latest credentials.' });
+    return;
+  }
   const updated = getStudentById(student.id)!;
   const token = signToken({ sub: updated.id, role: 'student', tokenVersion: updated.token_version });
   res.json({ token });
@@ -256,14 +301,14 @@ authRouter.get('/me', (req, res) => {
       res.status(401).json({ error: 'Session expired, please log in again' });
       return;
     }
-    res.json({ role: 'teacher', id: teacher.id, name: teacher.name, email: teacher.email });
+    res.json({ role: 'teacher', ...accountProfile(teacher) });
     return;
   }
 
   const student = getStudentById(payload.sub);
-  if (!student || student.token_version !== payload.tokenVersion) {
+  if (!student || student.must_change_password || student.token_version !== payload.tokenVersion) {
     res.status(401).json({ error: 'Session expired, please log in again' });
     return;
   }
-  res.json({ role: 'student', id: student.id, name: student.name, email: student.email });
+  res.json({ role: 'student', ...accountProfile(student) });
 });

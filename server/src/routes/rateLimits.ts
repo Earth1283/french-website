@@ -23,15 +23,15 @@ function clientIp(req: Request): string {
   return ipKeyGenerator(req.ip ?? '');
 }
 
-function submittedEmail(req: Request): string {
-  const email = req.body?.email;
-  return typeof email === 'string' ? email.trim().toLowerCase() : '';
+function submittedLogin(req: Request): string {
+  const identifier = req.body?.identifier ?? req.body?.email ?? req.body?.username;
+  return typeof identifier === 'string' ? identifier.trim().toLowerCase().slice(0, 254) : '';
 }
 
-// Per (IP, email) stops guessing one account's password; the looser per-IP
+// Per (IP, login) stops guessing one account's password; the looser per-IP
 // ceiling stops one address cycling through many accounts.
 export const authLimiters = [
-  failureLimiter(config.authRateLimit, (req) => `${clientIp(req)}|${submittedEmail(req)}`),
+  failureLimiter(config.authRateLimit, (req) => `${clientIp(req)}|${submittedLogin(req)}`),
   failureLimiter(config.authRateLimit * 10, clientIp),
 ];
 

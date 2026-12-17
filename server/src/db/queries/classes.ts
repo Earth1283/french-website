@@ -21,7 +21,8 @@ export interface ClassWithRoleRow extends ClassRow {
 export interface ClassTeacherEntry {
   id: string;
   name: string;
-  email: string;
+  email: string | null;
+  username: string | null;
   role: ClassRole;
   addedAt: string;
 }
@@ -104,7 +105,7 @@ export function getTeacherClassRole(classId: string, teacherId: string): ClassRo
 
 export function listClassTeachers(classId: string): ClassTeacherEntry[] {
   return prepare(
-    `SELECT t.id, t.name, t.email, ct.role, ct.added_at AS addedAt
+    `SELECT t.id, t.name, t.email, t.username, ct.role, ct.added_at AS addedAt
      FROM class_teachers ct
      JOIN teachers t ON t.id = ct.teacher_id
      WHERE ct.class_id = ?
@@ -183,9 +184,11 @@ export function unenrollStudent(studentId: string, classId: string): void {
 }
 
 export interface RosterEntry {
+  level: string | null;
   id: string;
   name: string;
-  email: string;
+  email: string | null;
+  username: string | null;
   joinedAt: string;
   completedAssignments: number;
   totalAssignments: number;
@@ -200,7 +203,7 @@ export function getRoster(classId: string): RosterEntry[] {
   ).n;
 
   const students = prepare(
-    `SELECT s.id, s.name, s.email, e.joined_at AS joinedAt,
+    `SELECT s.id, s.name, s.email, s.username, s.level, e.joined_at AS joinedAt,
             COUNT(done.id) AS completedAssignments,
             AVG(done.score) AS averageScore,
             MAX(done.completed_at) AS lastActiveAt,

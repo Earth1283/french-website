@@ -1,3 +1,4 @@
+import type { ClassroomProfile } from '../types/classroom';
 import { useClassroomStore } from '../stores/classroomStore';
 
 export class ClassroomApiError extends Error {
@@ -23,13 +24,13 @@ function extractErrorMessage(body: unknown): string | null {
   return null;
 }
 
-async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+async function classroomFetch(path: string, options: RequestInit = {}): Promise<Response> {
   const { backendUrl, token } = useClassroomStore.getState();
   if (!backendUrl) throw new ClassroomApiError('Not connected to a classroom server', 0);
 
-  const headers: Record<string, string> = { ...(options.headers as Record<string, string>) };
-  if (options.body) headers['Content-Type'] = 'application/json';
-  if (token) headers.Authorization = `Bearer ${token}`;
+  const headers = new Headers(options.headers);
+  if (options.body && !(options.body instanceof FormData)) headers.set('Content-Type', 'application/json');
+  if (token) headers.set('Authorization', `Bearer ${token}`);
 
   let res: Response;
   try {
@@ -38,40 +39,62 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     throw new ClassroomApiError('Could not reach the classroom server', 0);
   }
 
-  const text = await res.text();
-  const body = text ? JSON.parse(text) : null;
+  return res;
+}
 
+async function request<T>(path: string, options?: RequestInit): Promise<T> {
+  const res = await classroomFetch(path, options);
+  const body = await res.json().catch(() => null);
   if (!res.ok) {
     throw new ClassroomApiError(extractErrorMessage(body) ?? `Request failed (${res.status})`, res.status);
   }
   return body as T;
 }
 
+type Registration = { name: string; username: string; password: string };
+type StudentSession = { token: string; student: ClassroomProfile; recoveryCode: string };
+
+export function classroomLoginField(identifier: string) {
+  const login = identifier.trim();
+  return login.includes('@') ? { email: login } : { identifier: login };
+}
+
 export const classroomApi = {
   health: () => request<{ ok: boolean; requiresTeacherSetup: boolean; allowOpenTeacherSignup: boolean }>('/api/health'),
 
-  teacherRegister: (data: { name: string; email: string; password: string; signupCode?: string }) =>
-    request<{ token: string; teacher: { id: string; name: string; email: string }; recoveryCode: string }>(
-      '/api/auth/teacher/register',
-      { method: 'POST', body: JSON.stringify(data) }
-    ),
-  teacherLogin: (data: { email: string; password: string }) =>
-    request<{ token: string; teacher: { id: string; name: string; email: string } }>('/api/auth/teacher/login', {
-      method: 'POST',
-      body: JSON.stringify(data),
+  teacherRegister: (data: Registration & { signupCode?: string }) =>
+    request<{ token: string; teacher: ClassroomProfile; recoveryCode: string }>('/api/auth/teacher/register', {
+      method: 'POST', body: JSON.stringify(data),
     }),
-  studentRegister: (data: { name: string; email: string; password: string }) =>
-    request<{ token: string; student: { id: string; name: string; email: string }; recoveryCode: string }>(
-      '/api/auth/student/register',
-      { method: 'POST', body: JSON.stringify(data) }
-    ),
-  studentLogin: (data: { email: string; password: string }) =>
-    request<{ token: string; student: { id: string; name: string; email: string } }>('/api/auth/student/login', {
-      method: 'POST',
-      body: JSON.stringify(data),
+  teacherLogin: (identifier: string, password: string) =>
+    request<{ token: string; teacher: ClassroomProfile }>('/api/auth/teacher/login', {
+      method: 'POST', body: JSON.stringify({ ...classroomLoginField(identifier), password }),
+    }),
+  studentRegister: (data: Registration) =>
+    request<StudentSession>('/api/auth/student/register', {
+      method: 'POST', body: JSON.stringify(data),
+    }),
+  studentLogin: (identifier: string, password: string) =>
+    request<{ token: string; student: ClassroomProfile } | { requiresPasswordChange: true }>('/api/auth/student/login', {
+      method: 'POST', body: JSON.stringify({ ...classroomLoginField(identifier), password }),
+    }),
+  finishTemporaryPassword: (identifier: string, currentPassword: string, newPassword: string) =>
+    request<StudentSession>('/api/auth/student/set-permanent-password', {
+      method: 'POST', body: JSON.stringify({ identifier, currentPassword, newPassword }),
     }),
 
   get: <T>(path: string) => request<T>(path),
+  saveContentAudio: (path: string, method: 'POST' | 'PUT', content: unknown, audio: File) => {
+    const form = new FormData();
+    form.set('content', JSON.stringify(content));
+    form.set('audio', audio);
+    return request(path, { method, body: form });
+  },
+  getAudio: async (path: string, signal: AbortSignal) => {
+    const res = await classroomFetch(path, { signal });
+    if (!res.ok) throw new ClassroomApiError('Could not load this recording', res.status);
+    return res.blob();
+  },
   post: <T>(path: string, data?: unknown) =>
     request<T>(path, { method: 'POST', body: data !== undefined ? JSON.stringify(data) : undefined }),
   put: <T>(path: string, data?: unknown) =>

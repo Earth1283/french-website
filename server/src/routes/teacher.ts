@@ -1,9 +1,11 @@
+import { randomBytes } from 'node:crypto';
 import type { Request, Response } from 'express';
 import { Router } from 'express';
 import { requireTeacher } from '../auth/middleware.js';
 import {
   addCoTeacher,
   createClass,
+  enrollStudent,
   getClassById,
   getClassByTeacherInviteCode,
   getGradebookCells,
@@ -33,6 +35,7 @@ import {
   createContent,
   deleteContent,
   getContentById,
+  getContentAudio,
   hydrateContentBody,
   listContentByTeacher,
   updateContent,
@@ -58,6 +61,7 @@ import {
 } from '../db/queries/bank.js';
 import { getClassActivity } from '../db/queries/classActivity.js';
 import { db } from '../db/connection.js';
+import { parseContentUpload, readContentUpload, sendListeningAudio } from '../lib/listeningAudio.js';
 import { buildStudentReports } from '../lib/classInsights.js';
 import {
   getAttemptById,
@@ -66,8 +70,8 @@ import {
   reviewAttempt,
 } from '../db/queries/attempts.js';
 import { countUnresolvedFlagsByAssignment, getFlagById, listFlagsForAssignment, resolveFlag } from '../db/queries/flags.js';
-import { updateStudentPassword } from '../db/queries/students.js';
-import { getTeacherByEmail } from '../db/queries/teachers.js';
+import { createStudent, getStudentByLogin, updateStudentPassword } from '../db/queries/students.js';
+import { getTeacherByLogin } from '../db/queries/teachers.js';
 import { hashPassword } from '../auth/hash.js';
 import { bandsToPercent, countWords } from '../lib/rubric.js';
 import {
@@ -80,6 +84,7 @@ import {
   createClassSchema,
   createContentSchema,
   deleteBankSchema,
+  batchRegisterStudentsSchema,
   duplicateClassSchema,
   duplicateContentSchema,
   importBankSchema,
@@ -225,9 +230,9 @@ teacherRouter.post('/classes/:classId/teachers', (req, res) => {
     res.status(400).json({ error: parsed.error.flatten() });
     return;
   }
-  const teacher = getTeacherByEmail(parsed.data.email);
+  const teacher = getTeacherByLogin(parsed.data.identifier);
   if (!teacher) {
-    res.status(404).json({ error: 'No teacher account found with that email' });
+    res.status(404).json({ error: 'No teacher account found with that username or email' });
     return;
   }
   if (getTeacherClassRole(cls.id, teacher.id)) {
@@ -287,6 +292,40 @@ teacherRouter.get('/classes/:classId/roster', (req, res) => {
   res.json({ roster: getRoster(access.cls.id) });
 });
 
+teacherRouter.post('/classes/:classId/students/batch', async (req, res) => {
+  const access = accessibleClass(req, req.params.classId);
+  if (!access || access.cls.archived_at) {
+    res.status(404).json({ error: 'Active class not found' });
+    return;
+  }
+  const parsed = batchRegisterStudentsSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.flatten() });
+    return;
+  }
+  const { students, temporaryPassword } = parsed.data;
+  const prepared = await Promise.all(students.map(async student => {
+    const password = randomBytes(12).toString('base64url');
+    const passwordHash = await hashPassword(password);
+    return { ...student, password, passwordHash };
+  }));
+  const current = accessibleClass(req, req.params.classId);
+  if (!current || current.cls.archived_at) {
+    res.status(404).json({ error: 'Active class not found' });
+    return;
+  }
+  const created = db.transaction(() => prepared.map(({ name, level, password, passwordHash }) => {
+    const prefix = name.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 24) || 'student';
+    let username: string;
+    do { username = prefix + '-' + randomBytes(3).toString('hex'); } while (getStudentByLogin(username));
+    const student = createStudent(name, null, passwordHash, null, { username, level, temporaryPassword });
+    enrollStudent(student.id, current.cls.id);
+    return { id: student.id, name, level, username, password, temporaryPassword };
+  }))();
+  res.set('Cache-Control', 'no-store').status(201).json({ students: created });
+});
+
 teacherRouter.post('/classes/:classId/students/:studentId/reset-password', async (req, res) => {
   const access = accessibleClass(req, req.params.classId);
   if (!access || !isEnrolled(req.params.studentId, access.cls.id)) {
@@ -298,7 +337,12 @@ teacherRouter.post('/classes/:classId/students/:studentId/reset-password', async
     res.status(400).json({ error: parsed.error.flatten() });
     return;
   }
-  updateStudentPassword(req.params.studentId, await hashPassword(parsed.data.newPassword));
+  const passwordHash = await hashPassword(parsed.data.newPassword);
+  if (!accessibleClass(req, req.params.classId) || !isEnrolled(req.params.studentId, req.params.classId)) {
+    res.status(404).json({ error: 'Student not found in this class' });
+    return;
+  }
+  updateStudentPassword(req.params.studentId, passwordHash, parsed.data.temporaryPassword);
   res.status(204).end();
 });
 
@@ -661,13 +705,31 @@ teacherRouter.get('/content', (req, res) => {
   res.json({ content: listContentByTeacher(req.teacherId!) });
 });
 
-teacherRouter.post('/content', (req, res) => {
-  const parsed = createContentSchema.safeParse(req.body);
+async function contentUpload(req: Request, res: Response) {
+  try {
+    return await readContentUpload(req);
+  } catch (error) {
+    res.status(400).json({ error: error instanceof Error ? error.message : 'Invalid audio upload' });
+    return null;
+  }
+}
+
+teacherRouter.post('/content', parseContentUpload, async (req, res) => {
+  const upload = await contentUpload(req, res);
+  if (!upload) return;
+  const parsed = createContentSchema.safeParse(upload.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.flatten() });
     return;
   }
-  const content = createContent(req.teacherId!, parsed.data.title, parsed.data.subtitle, parsed.data.body);
+  const { title, subtitle, body } = parsed.data;
+  const audioConfig = body.kind === 'listening' ? body.audio : undefined;
+  if (!!audioConfig !== !!upload.audio) {
+    res.status(400).json({ error: 'Include the audio file and its playback settings together.' });
+    return;
+  }
+  if (audioConfig && upload.audio) audioConfig.name = upload.audio.name;
+  const content = createContent(req.teacherId!, title, subtitle, body, upload.audio);
   res.status(201).json({ content });
 });
 
@@ -680,18 +742,34 @@ teacherRouter.get('/content/:contentId', (req, res) => {
   res.json({ content: { ...content, body: hydrateContentBody(content) } });
 });
 
-teacherRouter.put('/content/:contentId', (req, res) => {
+teacherRouter.get('/content/:contentId/audio', (req, res) => {
+  const content = accessibleContent(req, req.params.contentId);
+  sendListeningAudio(res, content?.kind === 'listening' ? getContentAudio(content.id) : undefined);
+});
+
+teacherRouter.put('/content/:contentId', parseContentUpload, async (req, res) => {
+  const upload = await contentUpload(req, res);
+  if (!upload) return;
   const content = accessibleContent(req, req.params.contentId);
   if (!content) {
     res.status(404).json({ error: 'Content not found' });
     return;
   }
-  const parsed = updateContentSchema.safeParse(req.body);
+  const parsed = updateContentSchema.safeParse(upload.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.flatten() });
     return;
   }
-  res.json({ content: updateContent(content.id, parsed.data) });
+  const { body } = parsed.data;
+  const audioConfig = body?.kind === 'listening' ? body.audio : undefined;
+  const previous = audioConfig && content.kind === 'listening' ? hydrateContentBody(content) : undefined;
+  const savedName = previous?.kind === 'listening' ? previous.audio?.name : undefined;
+  if ((upload.audio && !audioConfig) || (audioConfig && !upload.audio && !savedName)) {
+    res.status(400).json({ error: 'Include the audio file and its playback settings together.' });
+    return;
+  }
+  if (audioConfig) audioConfig.name = upload.audio?.name ?? savedName!;
+  res.json({ content: updateContent(content.id, parsed.data, upload.audio) });
 });
 
 teacherRouter.post('/content/:contentId/duplicate', (req, res) => {
@@ -706,7 +784,8 @@ teacherRouter.post('/content/:contentId/duplicate', (req, res) => {
     return;
   }
   const title = parsed.data.title ?? `${content.title.slice(0, 190)} (copy)`;
-  res.status(201).json({ content: createContent(req.teacherId!, title, content.subtitle, hydrateContentBody(content)) });
+  res.status(201).json({ content: createContent(req.teacherId!, title, content.subtitle, hydrateContentBody(content),
+    content.kind === 'listening' ? getContentAudio(content.id) : undefined) });
 });
 
 teacherRouter.delete('/content/:contentId', (req, res) => {
@@ -810,6 +889,13 @@ teacherRouter.route('/assignments/:id/notes').all((req, res) => {
       )
       .all(a.id),
   });
+});
+
+teacherRouter.get('/assignments/:id/audio', (req, res) => {
+  const assignment = getAssignmentById(req.params.id);
+  const audio = assignment && accessibleClass(req, assignment.class_id)
+    ? getContentAudio(assignment.content_id) : undefined;
+  sendListeningAudio(res, audio);
 });
 
 teacherRouter.get('/assignments/:id/preview', (req, res) => {

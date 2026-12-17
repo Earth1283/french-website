@@ -9,7 +9,7 @@ export type AssignmentStatus = 'done' | 'awaiting-review' | 'overdue' | 'pending
 type Kind = 'lesson' | 'quiz' | 'reading' | 'listening' | 'writing';
 
 export interface ActivityInput {
-  students: { id: string; name: string; email: string; joinedAt: string }[];
+  students: { id: string; name: string; email: string | null; username?: string | null; level?: string | null; joinedAt: string }[];
   assignments: {
     id: string;
     title: string;
@@ -51,7 +51,9 @@ export interface KindAverage {
 export interface StudentReport {
   id: string;
   name: string;
-  email: string;
+  email: string | null;
+  username?: string | null;
+  level?: string | null;
   joinedAt: string;
   completed: number;
   total: number;
@@ -135,6 +137,8 @@ export function buildStudentReports(input: ActivityInput, now: Date = new Date()
       id: student.id,
       name: student.name,
       email: student.email,
+      username: student.username,
+      level: student.level,
       joinedAt: student.joinedAt,
       completed: done.length,
       total: assignments.length,

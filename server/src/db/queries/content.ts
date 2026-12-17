@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { db, prepare } from '../connection.js';
 import { readReadingPages, removeReadingPages, writeReadingPages } from '../../lib/contentFiles.js';
+import type { StoredAudio } from '../../lib/listeningAudio.js';
 import type { ContentBody } from '../../lib/validation.js';
 
 export interface ContentRow {
@@ -38,7 +39,8 @@ export function createContent(
   teacherId: string,
   title: string,
   subtitle: string,
-  body: ContentBody
+  body: ContentBody,
+  audio?: StoredAudio,
 ): ContentRow {
   const id = randomUUID();
   db.transaction(() => {
@@ -46,6 +48,7 @@ export function createContent(
       'INSERT INTO content_items (id, teacher_id, kind, title, subtitle, body_json) VALUES (?, ?, ?, ?, ?, ?)'
     ).run(id, teacherId, body.kind, title, subtitle, bodyToStoredJson(body));
     if (body.kind === 'reading') writeReadingPages(id, body.pages);
+    if (audio) putContentAudio(id, audio);
   })();
   return getContentById(id)!;
 }
@@ -98,7 +101,8 @@ export function getContentById(id: string): ContentRow | undefined {
 
 export function updateContent(
   id: string,
-  fields: { title?: string; subtitle?: string; body?: ContentBody }
+  fields: { title?: string; subtitle?: string; body?: ContentBody },
+  audio?: StoredAudio,
 ): ContentRow | undefined {
   db.transaction(() => {
     if (fields.title !== undefined) {
@@ -114,11 +118,25 @@ export function updateContent(
         bodyToStoredJson(fields.body),
         id
       );
+      if (audio) putContentAudio(id, audio);
+      else if (fields.body.kind !== 'listening' || !fields.body.audio) {
+        prepare('DELETE FROM content_audio WHERE content_id = ?').run(id);
+      }
       if (fields.body.kind === 'reading') writeReadingPages(id, fields.body.pages);
       else removeReadingPages(id);
     }
   })();
   return getContentById(id);
+}
+
+export function getContentAudio(id: string): StoredAudio | undefined {
+  return prepare('SELECT mime_type, bytes FROM content_audio WHERE content_id = ?').get(id) as StoredAudio | undefined;
+}
+
+function putContentAudio(id: string, audio: StoredAudio) {
+  prepare(`INSERT INTO content_audio (content_id, mime_type, bytes) VALUES (?, ?, ?)
+    ON CONFLICT(content_id) DO UPDATE SET mime_type = excluded.mime_type, bytes = excluded.bytes`)
+    .run(id, audio.mime_type, audio.bytes);
 }
 
 // Soft delete — content that's already been assigned may have attempt

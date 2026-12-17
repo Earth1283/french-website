@@ -28,7 +28,8 @@ self.addEventListener('fetch', event => {
   }
 
   const path = new URL(request.url).pathname;
-  if (!/\.(js|css|woff2?|ttf|svg|png|webp|ico)$/.test(path)) return;
+  if (!/\.(m?js|css|woff2?|ttf|svg|png|webp|ico)$/.test(path) &&
+      !request.url.startsWith(new URL('pdf-resources/', self.registration.scope).href)) return;
 
   event.respondWith((async () => {
     const cache = await caches.open(CACHE_NAME);

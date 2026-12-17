@@ -67,7 +67,7 @@ for (const [i, name] of ['Français A1', 'Atelier de conversation', 'Culture fra
   }
 }
 const vite = await createServer({
-  server: { host: '0.0.0.0', port: 9081, strictPort: true },
+  server: { host: '0.0.0.0', port: Number(process.env.PREVIEW_PORT || 9081), strictPort: true },
   plugins: [
     {
       name: 'isolated-class-preview',
@@ -85,7 +85,7 @@ const vite = await createServer({
               }),
             );
           }
-          if (!req.url.startsWith('/api/teacher/') && !req.url.startsWith('/api/student/')) {
+          if (!req.url.startsWith('/api/teacher/') && !req.url.startsWith('/api/student/') && !req.url.startsWith('/api/auth/')) {
             res.statusCode = 404;
             return res.end();
           }

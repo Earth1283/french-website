@@ -396,6 +396,7 @@ export function Workspace() {
           {[
             ['Review vocabulary', '/review'],
             ['Placement test', '/test'],
+            ['Reading library', '/reading'],
             ['DELF exercises', '/exam'],
             ['Focus timer', '/focus'],
           ].map(([title, to]) => (

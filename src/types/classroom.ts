@@ -47,6 +47,7 @@ export interface ClassroomListeningBody {
   /** Plays allowed before answering. */
   plays: number;
   script: ListeningLine[];
+  audio?: { name: string; allowSeeking: boolean };
   questions: ListeningQuestion[];
   xpReward: number;
 }
@@ -118,7 +119,8 @@ export interface ClassInfo {
 export interface ClassTeacher {
   id: string;
   name: string;
-  email: string;
+  email: string | null;
+  username?: string | null;
   role: ClassRole;
   addedAt: string;
 }
@@ -193,10 +195,15 @@ export interface AttemptResponseEntry {
   answerGiven?: string;
 }
 
+export const STUDENT_LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'] as const;
+export type StudentLevel = typeof STUDENT_LEVELS[number];
+
 export interface RosterStudent {
+  level?: StudentLevel | null;
   id: string;
   name: string;
-  email: string;
+  email: string | null;
+  username?: string | null;
   joinedAt: string;
   completedAssignments: number;
   totalAssignments: number;
@@ -237,9 +244,11 @@ export interface StudentAssignmentReport {
 }
 
 export interface StudentSummary {
+  level?: StudentLevel | null;
   id: string;
   name: string;
-  email: string;
+  email: string | null;
+  username?: string | null;
   joinedAt: string;
   completed: number;
   total: number;
@@ -272,9 +281,11 @@ export interface BankQuestion {
 }
 
 export interface ClassroomProfile {
+  level?: StudentLevel;
   id: string;
   name: string;
-  email: string;
+  email: string | null;
+  username?: string | null;
 }
 
 // Lesson/quiz reduce to a flat Exercise[] so the exercise renderers never branch on kind.

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Check, Copy, LogOut, RefreshCw, ShieldOff, UserMinus, UserPlus } from 'lucide-react';
-import { classroomApi, ClassroomApiError } from '../../services/classroom';
+import { classroomApi, ClassroomApiError, classroomLoginField } from '../../services/classroom';
 import { Button } from '../ui/Button';
 import type { ClassTeacher } from '../../types/classroom';
 
@@ -21,7 +21,7 @@ export function ClassTeachersSection({
   onChanged,
   onLeft,
 }: ClassTeachersSectionProps) {
-  const [email, setEmail] = useState('');
+  const [identifier, setIdentifier] = useState('');
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [removingId, setRemovingId] = useState<string | null>(null);
@@ -30,12 +30,12 @@ export function ClassTeachersSection({
   const [busyCode, setBusyCode] = useState(false);
 
   async function addTeacher() {
-    if (!email.trim()) return;
+    if (!identifier.trim()) return;
     setAdding(true);
     setError(null);
     try {
-      await classroomApi.post(`/api/teacher/classes/${classId}/teachers`, { email: email.trim() });
-      setEmail('');
+      await classroomApi.post(`/api/teacher/classes/${classId}/teachers`, classroomLoginField(identifier));
+      setIdentifier('');
       await onChanged();
     } catch (err) {
       setError(err instanceof ClassroomApiError ? err.message : 'Could not add co-teacher.');
@@ -91,7 +91,7 @@ export function ClassTeachersSection({
             <div className="inset-row justify-between gap-3" style={{ borderTop: 'none' }}>
               <div className="min-w-0">
                 <p className="text-sm font-semibold text-primary truncate">{t.name}</p>
-                <p className="text-xs text-muted truncate">{t.email}</p>
+                <p className="text-xs text-muted truncate">{t.username ?? t.email}</p>
               </div>
               <div className="flex items-center gap-2 flex-shrink-0">
                 <span className="chip text-[11px] py-0.5 px-2">
@@ -134,17 +134,17 @@ export function ClassTeachersSection({
         {isOwner ? (
           <div className="p-4 inset-divider space-y-4">
             <div className="space-y-2">
-              <p className="text-xs font-semibold text-muted uppercase tracking-wider">Add co-teacher by email</p>
+              <p className="text-xs font-semibold text-muted uppercase tracking-wider">Add co-teacher</p>
               <div className="flex gap-2">
                 <input
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  aria-label="Co-teacher username or email"
+                  value={identifier}
+                  onChange={(e) => setIdentifier(e.target.value)}
                   onKeyDown={(e) => e.key === 'Enter' && addTeacher()}
-                  placeholder="colleague@school.edu"
+                  placeholder="Username or email"
                   className="ios-input py-1.5 text-sm flex-1"
                 />
-                <Button size="sm" onClick={addTeacher} disabled={adding || !email.trim()}>
+                <Button size="sm" onClick={addTeacher} disabled={adding || !identifier.trim()}>
                   <UserPlus size={13} /> Add
                 </Button>
               </div>

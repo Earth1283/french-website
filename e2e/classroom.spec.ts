@@ -4,8 +4,8 @@ const BACKEND_URL = 'https://localhost:8443';
 const run = Date.now();
 
 test('teacher creates a class, student joins and completes an assignment', async ({ page, context, baseURL }) => {
-  const teacherEmail = `teacher-${run}@example.com`;
-  const studentEmail = `student-${run}@example.com`;
+  const teacherUsername = `teacher-${run}`;
+  const studentUsername = `student-${run}`;
 
   await page.goto('/#/classes/connect');
   await page.getByPlaceholder('https://192.168.1.42:8443').fill(BACKEND_URL);
@@ -22,8 +22,8 @@ test('teacher creates a class, student joins and completes an assignment', async
   await expect(page).toHaveURL(/#\/classes\/auth/);
   await page.getByRole('button', { name: "I'm the Teacher" }).click();
   await page.getByRole('button', { name: 'Sign Up' }).click();
-  await page.getByPlaceholder('Name').fill('Playwright Teacher');
-  await page.getByPlaceholder('Email').fill(teacherEmail);
+  await page.getByPlaceholder('Name', { exact: true }).fill('Playwright Teacher');
+  await page.getByPlaceholder('Username', { exact: true }).fill(teacherUsername);
   await page.getByPlaceholder('Password').fill('supersecret1');
   await page.getByRole('button', { name: 'Create Account' }).click();
   await page.getByRole('button', { name: "I've saved it — Continue" }).click();
@@ -65,8 +65,8 @@ test('teacher creates a class, student joins and completes an assignment', async
   await studentPage.getByRole('button', { name: "I trusted it — Continue" }).click();
 
   await studentPage.getByRole('button', { name: 'Sign Up' }).click();
-  await studentPage.getByPlaceholder('Name').fill('Playwright Student');
-  await studentPage.getByPlaceholder('Email').fill(studentEmail);
+  await studentPage.getByPlaceholder('Name', { exact: true }).fill('Playwright Student');
+  await studentPage.getByPlaceholder('Username', { exact: true }).fill(studentUsername);
   await studentPage.getByPlaceholder('Password').fill('studentpass1');
   await studentPage.getByRole('button', { name: 'Create Account' }).click();
   await studentPage.getByRole('button', { name: "I've saved it — Continue" }).click();

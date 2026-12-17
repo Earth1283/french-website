@@ -71,7 +71,7 @@ export function AccountSettings() {
           <ChevronLeft size={18} strokeWidth={2.4} className="-ml-1.5" /> Classes
         </Link>
         <h1 className="text-3xl font-bold text-primary mb-1">Account</h1>
-        <p className="text-secondary text-sm">{profile?.name} · {profile?.email}</p>
+        <p className="text-secondary text-sm">{profile?.name} · {profile?.username ?? profile?.email}</p>
       </div>
 
       <div className="inset-group">
@@ -135,7 +135,7 @@ export function AccountSettings() {
             Get a new recovery code if you lost the one from sign-up. This invalidates your old code.
           </p>
           {newRecoveryCode ? (
-            <RecoveryCodeReveal code={newRecoveryCode} email={profile?.email ?? ''} backendUrl={backendUrl} />
+            <RecoveryCodeReveal code={newRecoveryCode} identifier={profile?.username ?? profile?.email ?? ''} backendUrl={backendUrl} />
           ) : !confirmRegenerate ? (
             <Button variant="secondary" size="sm" onClick={() => setConfirmRegenerate(true)}>
               Generate new recovery code

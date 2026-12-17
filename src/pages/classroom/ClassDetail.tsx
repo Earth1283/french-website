@@ -18,6 +18,7 @@ import {
 import { classroomApi } from '../../services/classroom';
 import { Button } from '../../components/ui/Button';
 import { AnnouncementsManager } from '../../components/classroom/AnnouncementsManager';
+import { BatchStudentRegistration } from '../../components/classroom/BatchStudentRegistration';
 import { ClassOverview } from '../../components/classroom/ClassOverview';
 import { ClassTeachersSection } from '../../components/classroom/ClassTeachersSection';
 import { TeacherAssignmentRow, type AssignmentFields } from '../../components/classroom/TeacherAssignmentRow';
@@ -62,6 +63,8 @@ export function ClassDetail() {
   const [confirmArchive, setConfirmArchive] = useState(false);
   const [resetPasswordFor, setResetPasswordFor] = useState<string | null>(null);
   const [newPasswordDraft, setNewPasswordDraft] = useState('');
+  const [temporaryReset, setTemporaryReset] = useState(true);
+  const [resetError, setResetError] = useState('');
   const [resetSubmitting, setResetSubmitting] = useState(false);
   const [resetSuccessFor, setResetSuccessFor] = useState<string | null>(null);
   const [removeStudentFor, setRemoveStudentFor] = useState<string | null>(null);
@@ -151,14 +154,18 @@ export function ClassDetail() {
   async function resetStudentPassword(studentId: string) {
     if (!classId || newPasswordDraft.trim().length < 8) return;
     setResetSubmitting(true);
+    setResetError('');
     try {
       await classroomApi.post(`/api/teacher/classes/${classId}/students/${studentId}/reset-password`, {
         newPassword: newPasswordDraft.trim(),
+        temporaryPassword: temporaryReset,
       });
       setResetPasswordFor(null);
       setNewPasswordDraft('');
       setResetSuccessFor(studentId);
       setTimeout(() => setResetSuccessFor(null), 4000);
+    } catch {
+      setResetError('Could not reset the password. Try again.');
     } finally {
       setResetSubmitting(false);
     }
@@ -436,6 +443,7 @@ export function ClassDetail() {
               </button>
             )}
           </div>
+          {!cls.archived_at && <BatchStudentRegistration key={cls.id} classId={cls.id} className={cls.name} onRegistered={load} />}
           <div className="inset-group">
             {roster?.length === 0 && <p className="p-4 text-sm text-muted">No students enrolled yet.</p>}
             {roster?.map((s) => (
@@ -457,7 +465,7 @@ export function ClassDetail() {
                         </span>
                       ))}
                     </p>
-                    <p className="text-xs text-muted">{s.email}</p>
+                    <p className="text-xs text-muted">{[s.username ?? s.email, s.level].filter(Boolean).join(' · ')}</p>
                     <p className="text-xs text-muted">
                       {describeLastActive(s.lastActiveAt)}
                       {s.awaitingReview > 0 && ` · ${s.awaitingReview} to review`}
@@ -506,32 +514,39 @@ export function ClassDetail() {
                       <Check size={11} /> Password reset — let {s.name.split(' ')[0]} know their new password.
                     </p>
                   ) : resetPasswordFor === s.id ? (
-                    <div className="flex gap-2">
-                      <input
-                        value={newPasswordDraft}
-                        onChange={(e) => setNewPasswordDraft(e.target.value)}
-                        placeholder="New password (min. 8 characters)"
-                        className="ios-input py-1.5 text-sm flex-1"
-                      />
-                      <button
-                        onClick={() => resetStudentPassword(s.id)}
-                        disabled={resetSubmitting || newPasswordDraft.trim().length < 8}
-                        className="chip cursor-pointer flex-shrink-0"
-                        style={{ border: 'none' }}
-                      >
-                        Set
-                      </button>
-                      <button
-                        onClick={() => { setResetPasswordFor(null); setNewPasswordDraft(''); }}
-                        className="text-xs text-muted hover:underline cursor-pointer flex-shrink-0"
-                        style={{ background: 'transparent', border: 'none' }}
-                      >
-                        Cancel
-                      </button>
+                    <div className="space-y-2 w-full">
+                      <div className="flex gap-2">
+                        <input
+                          value={newPasswordDraft}
+                          onChange={(e) => setNewPasswordDraft(e.target.value)}
+                          placeholder="New password (min. 8 characters)"
+                          className="ios-input py-1.5 text-sm flex-1"
+                        />
+                        <button
+                          onClick={() => resetStudentPassword(s.id)}
+                          disabled={resetSubmitting || newPasswordDraft.trim().length < 8}
+                          className="chip cursor-pointer flex-shrink-0"
+                          style={{ border: 'none' }}
+                        >
+                          Set
+                        </button>
+                        <button
+                          onClick={() => { setResetPasswordFor(null); setNewPasswordDraft(''); }}
+                          className="text-xs text-muted hover:underline cursor-pointer flex-shrink-0"
+                          style={{ background: 'transparent', border: 'none' }}
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                      <label className="flex items-center gap-2 text-xs text-secondary">
+                        <input type="checkbox" checked={temporaryReset} onChange={event => setTemporaryReset(event.target.checked)} />
+                        Require a password change at next sign-in
+                      </label>
+                      {resetError && <p role="alert" className="text-xs text-danger">{resetError}</p>}
                     </div>
                   ) : (
                     <button
-                      onClick={() => setResetPasswordFor(s.id)}
+                      onClick={() => { setResetPasswordFor(s.id); setTemporaryReset(true); setResetError(''); }}
                       className="text-xs text-muted hover:underline cursor-pointer flex items-center gap-1"
                       style={{ background: 'transparent', border: 'none' }}
                     >

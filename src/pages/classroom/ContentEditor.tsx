@@ -254,14 +254,15 @@ export function ContentEditor() {
     }
 
     try {
-      if (isEditing) {
-        await classroomApi.put(`/api/teacher/content/${contentId}`, { title: title.trim(), subtitle: subtitle.trim(), body });
-      } else {
-        await classroomApi.post('/api/teacher/content', { title: title.trim(), subtitle: subtitle.trim(), body });
-      }
+      const payload = { title: title.trim(), subtitle: subtitle.trim(), body };
+      const path = contentId ? `/api/teacher/content/${contentId}` : '/api/teacher/content';
+      const audio = body.kind === 'listening' ? listening.audio?.file : undefined;
+      if (audio) await classroomApi.saveContentAudio(path, isEditing ? 'PUT' : 'POST', payload, audio);
+      else if (isEditing) await classroomApi.put(path, payload);
+      else await classroomApi.post(path, payload);
       navigate(backTo);
     } catch (e) {
-      setError(e instanceof ClassroomApiError && e.status === 400 ? `Could not save: ${e.message}` : 'Could not save this content.');
+      setError(e instanceof ClassroomApiError && (e.status === 400 || e.status === 413) ? `Could not save: ${e.message}` : 'Could not save this content.');
     } finally {
       setSaving(false);
     }
@@ -463,7 +464,7 @@ export function ContentEditor() {
 
       {kind === 'listening' && (
         <div>
-          <ListeningEditor value={listening} onChange={setListening} onImportTitle={(t) => { if (!title.trim()) setTitle(t); }} />
+          <ListeningEditor contentId={contentId} value={listening} onChange={setListening} onImportTitle={(t) => { if (!title.trim()) setTitle(t); }} />
         </div>
       )}
 

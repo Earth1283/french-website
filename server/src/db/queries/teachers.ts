@@ -4,7 +4,8 @@ import { prepare } from '../connection.js';
 export interface TeacherRow {
   id: string;
   name: string;
-  email: string;
+  email: string | null;
+  username: string | null;
   password_hash: string;
   token_version: number;
   created_at: string;
@@ -16,16 +17,19 @@ export function countTeachers(): number {
   return row.n;
 }
 
-export function createTeacher(name: string, email: string, passwordHash: string, recoveryCodeHash: string): TeacherRow {
+export function createTeacher(
+  name: string, email: string | null, passwordHash: string, recoveryCodeHash: string | null, username?: string,
+): TeacherRow {
   const id = randomUUID();
-  prepare(
-    'INSERT INTO teachers (id, name, email, password_hash, recovery_code_hash) VALUES (?, ?, ?, ?, ?)'
-  ).run(id, name, email, passwordHash, recoveryCodeHash);
+  prepare('INSERT INTO teachers (id, name, email, password_hash, recovery_code_hash, username) VALUES (?, ?, ?, ?, ?, ?)')
+    .run(id, name, email, passwordHash, recoveryCodeHash, username ?? null);
   return getTeacherById(id)!;
 }
 
-export function getTeacherByEmail(email: string): TeacherRow | undefined {
-  return prepare('SELECT * FROM teachers WHERE email = ?').get(email) as TeacherRow | undefined;
+export function getTeacherByLogin(identifier: string): TeacherRow | undefined {
+  return identifier.includes('@')
+    ? prepare('SELECT * FROM teachers WHERE email = ?').get(identifier) as TeacherRow | undefined
+    : prepare('SELECT * FROM teachers WHERE username = ?').get(identifier) as TeacherRow | undefined;
 }
 
 export function getTeacherById(id: string): TeacherRow | undefined {

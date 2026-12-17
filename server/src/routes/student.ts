@@ -12,10 +12,11 @@ import {
 import { listAnnouncementsByClass } from '../db/queries/announcements.js';
 import { getAssignmentById, getOverride, listAssignmentsForStudent } from '../db/queries/assignments.js';
 import type { AssignmentRow } from '../db/queries/assignments.js';
-import { getContentById, hydrateContentBody } from '../db/queries/content.js';
+import { getContentAudio, getContentById, hydrateContentBody } from '../db/queries/content.js';
 import { getAttemptForStudentAssignment, listAttemptsForStudent, recordAttempt } from '../db/queries/attempts.js';
 import { createFlag } from '../db/queries/flags.js';
 import { enrollLimiter } from './rateLimits.js';
+import { sendListeningAudio } from '../lib/listeningAudio.js';
 import { gradeAttempt } from '../lib/grading.js';
 import { closedMessage, evaluateAttemptPolicy } from '../lib/attemptPolicy.js';
 import { createFlagSchema, enrollSchema, submitAttemptSchema } from '../lib/validation.js';
@@ -88,9 +89,21 @@ studentRouter.get('/classes/:classId/assignments', (req, res) => {
   res.json({ assignments });
 });
 
+function visibleAssignment(studentId: string, id: string) {
+  const assignment = getAssignmentById(id);
+  if (!assignment?.visible || (assignment.release_at && Date.parse(assignment.release_at) > Date.now()) ||
+    !isEnrolled(studentId, assignment.class_id)) return;
+  return assignment;
+}
+
+studentRouter.get('/assignments/:assignmentId/audio', (req, res) => {
+  const assignment = visibleAssignment(req.studentId!, req.params.assignmentId);
+  sendListeningAudio(res, assignment ? getContentAudio(assignment.content_id) : undefined);
+});
+
 studentRouter.get('/assignments/:assignmentId', (req, res) => {
-  const assignment = getAssignmentById(req.params.assignmentId);
-  if (!assignment || !assignment.visible || (assignment.release_at && Date.parse(assignment.release_at) > Date.now()) || !isEnrolled(req.studentId!, assignment.class_id)) {
+  const assignment = visibleAssignment(req.studentId!, req.params.assignmentId);
+  if (!assignment) {
     res.status(404).json({ error: 'Assignment not found' });
     return;
   }
@@ -136,8 +149,8 @@ studentRouter.get('/assignments/:assignmentId', (req, res) => {
 });
 
 studentRouter.post('/assignments/:assignmentId/attempts', (req, res) => {
-  const assignment = getAssignmentById(req.params.assignmentId);
-  if (!assignment || !assignment.visible || (assignment.release_at && Date.parse(assignment.release_at) > Date.now()) || !isEnrolled(req.studentId!, assignment.class_id)) {
+  const assignment = visibleAssignment(req.studentId!, req.params.assignmentId);
+  if (!assignment) {
     res.status(404).json({ error: 'Assignment not found' });
     return;
   }
@@ -177,8 +190,8 @@ studentRouter.post('/assignments/:assignmentId/attempts', (req, res) => {
 });
 
 studentRouter.post('/assignments/:assignmentId/flags', (req, res) => {
-  const assignment = getAssignmentById(req.params.assignmentId);
-  if (!assignment || !assignment.visible || (assignment.release_at && Date.parse(assignment.release_at) > Date.now()) || !isEnrolled(req.studentId!, assignment.class_id)) {
+  const assignment = visibleAssignment(req.studentId!, req.params.assignmentId);
+  if (!assignment) {
     res.status(404).json({ error: 'Assignment not found' });
     return;
   }

@@ -4,14 +4,15 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { NO_OVERSHOOT_SPRING, COLLAPSE } from '../../utils/motion';
 import { LogIn, ShieldQuestion, ChevronDown, ChevronUp, KeyRound } from 'lucide-react';
 import { useClassroomStore } from '../../stores/classroomStore';
-import { classroomApi, ClassroomApiError } from '../../services/classroom';
+import { classroomApi, ClassroomApiError, classroomLoginField } from '../../services/classroom';
 import { Button } from '../../components/ui/Button';
 import { ClassroomPrivacyNotice } from '../../components/classroom/ClassroomPrivacyNotice';
+import type { ClassroomProfile } from '../../types/classroom';
 import { RecoveryCodeReveal } from '../../components/classroom/RecoveryCodeReveal';
 
 type Role = 'teacher' | 'student';
 type Mode = 'login' | 'register';
-type View = 'form' | 'forgot-password' | 'recovery-reveal';
+type View = 'form' | 'forgot-password' | 'temporary-password' | 'recovery-reveal';
 
 export function ClassroomAuth() {
   const navigate = useNavigate();
@@ -21,7 +22,7 @@ export function ClassroomAuth() {
   const [mode, setMode] = useState<Mode>('login');
   const [view, setView] = useState<View>('form');
   const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
+  const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [signupCode, setSignupCode] = useState('');
   const [recoveryCodeInput, setRecoveryCodeInput] = useState('');
@@ -41,22 +42,27 @@ export function ClassroomAuth() {
     try {
       if (role === 'teacher') {
         if (mode === 'login') {
-          const res = await classroomApi.teacherLogin({ email, password });
+          const res = await classroomApi.teacherLogin(identifier, password);
           setAuth('teacher', res.token, res.teacher);
           navigate('/classes');
         } else {
-          const res = await classroomApi.teacherRegister({ name, email, password, signupCode: signupCode || undefined });
+          const res = await classroomApi.teacherRegister({ name, username: identifier, password, signupCode: signupCode || undefined });
           setAuth('teacher', res.token, res.teacher);
           setRevealCode(res.recoveryCode);
           setView('recovery-reveal');
         }
       } else {
         if (mode === 'login') {
-          const res = await classroomApi.studentLogin({ email, password });
+          const res = await classroomApi.studentLogin(identifier, password);
+          if ('requiresPasswordChange' in res) {
+            setNewPassword('');
+            setView('temporary-password');
+            return;
+          }
           setAuth('student', res.token, res.student);
           navigate('/classes');
         } else {
-          const res = await classroomApi.studentRegister({ name, email, password });
+          const res = await classroomApi.studentRegister({ name, username: identifier, password });
           setAuth('student', res.token, res.student);
           setRevealCode(res.recoveryCode);
           setView('recovery-reveal');
@@ -77,9 +83,9 @@ export function ClassroomAuth() {
       const res = await classroomApi.post<{
         token: string;
         recoveryCode: string;
-        teacher?: { id: string; name: string; email: string };
-        student?: { id: string; name: string; email: string };
-      }>(path, { email, recoveryCode: recoveryCodeInput.trim(), newPassword });
+        teacher?: ClassroomProfile;
+        student?: ClassroomProfile;
+      }>(path, { ...classroomLoginField(identifier), recoveryCode: recoveryCodeInput.trim(), newPassword });
       const profile = role === 'teacher' ? res.teacher! : res.student!;
       setAuth(role, res.token, profile);
       setRevealCode(res.recoveryCode);
@@ -91,6 +97,51 @@ export function ClassroomAuth() {
     }
   }
 
+  async function finishTemporaryPassword() {
+    setSubmitting(true);
+    setError(null);
+    try {
+      const res = await classroomApi.finishTemporaryPassword(identifier, password, newPassword);
+      setAuth('student', res.token, res.student);
+      setPassword('');
+      setNewPassword('');
+      setRevealCode(res.recoveryCode);
+      setView('recovery-reveal');
+    } catch (err) {
+      setError(err instanceof ClassroomApiError ? err.message : 'Could not set your password.');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  if (view === 'temporary-password') {
+    return (
+      <div className="max-w-xl mx-auto px-4 py-10">
+        <h1 className="text-3xl font-bold text-primary">Choose your password</h1>
+        <form className="card p-5 mt-5 space-y-3" onSubmit={event => {
+          event.preventDefault();
+          if (!submitting && newPassword.length >= 8) void finishTemporaryPassword();
+        }}>
+          <p className="text-sm text-secondary">Set a new password for <strong>{identifier}</strong> to finish signing in.</p>
+          <label className="block text-sm" htmlFor="classroom-new-password">New password</label>
+          <input id="classroom-new-password" value={newPassword} onChange={event => setNewPassword(event.target.value)}
+            type="password" autoComplete="new-password" minLength={8} required autoFocus className="ios-input py-2.5 text-sm" />
+          <p className="text-xs text-muted">Use at least 8 characters.</p>
+          {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+          <Button type="submit" disabled={submitting || newPassword.length < 8} className="w-full">
+            <KeyRound size={16} /> {submitting ? 'Saving…' : 'Set password'}
+          </Button>
+          <button type="button" className="text-sm text-muted hover:underline" onClick={() => {
+            setPassword('');
+            setNewPassword('');
+            setError(null);
+            setView('form');
+          }}>Back to log in</button>
+        </form>
+      </div>
+    );
+  }
+
   if (view === 'recovery-reveal') {
     return (
       <div className="max-w-xl mx-auto px-4 py-10">
@@ -100,7 +151,7 @@ export function ClassroomAuth() {
         </div>
         <RecoveryCodeReveal
           code={revealCode}
-          email={email}
+          identifier={identifier}
           backendUrl={backendUrl}
           onDone={() => navigate('/classes')}
           doneLabel="I've saved it — Continue"
@@ -123,10 +174,12 @@ export function ClassroomAuth() {
             Use the recovery code you saved when you created your account.
           </p>
           <input
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="Email"
-            type="email"
+            value={identifier}
+            onChange={(e) => setIdentifier(e.target.value)}
+            placeholder="Username or email"
+            aria-label="Username or email"
+            autoComplete="username"
+            autoCapitalize="none"
             className="ios-input py-2.5 text-sm"
           />
           <input
@@ -149,7 +202,7 @@ export function ClassroomAuth() {
           )}
           <Button
             onClick={submitRecovery}
-            disabled={submitting || !email.trim() || !recoveryCodeInput.trim() || !newPassword.trim()}
+            disabled={submitting || !identifier.trim() || !recoveryCodeInput.trim() || !newPassword.trim()}
             className="w-full"
           >
             <KeyRound size={16} /> Reset Password
@@ -272,16 +325,20 @@ export function ClassroomAuth() {
             />
           )}
           <input
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="Email"
-            type="email"
+            value={identifier}
+            onChange={(e) => setIdentifier(e.target.value)}
+            placeholder={mode === 'register' ? 'Username' : 'Username or email'}
+            aria-label={mode === 'register' ? 'Username' : 'Username or email'}
+            autoComplete="username"
+            autoCapitalize="none"
             className="ios-input py-2.5 text-sm"
           />
+          {mode === 'register' && <p className="text-xs text-muted">Use 3–32 letters, numbers, dots, hyphens or underscores.</p>}
           <input
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             placeholder="Password"
+            autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
             type="password"
             className="ios-input py-2.5 text-sm"
           />
@@ -313,7 +370,7 @@ export function ClassroomAuth() {
 
         <Button
           onClick={submit}
-          disabled={submitting || !email.trim() || !password.trim() || (mode === 'register' && !name.trim())}
+          disabled={submitting || !identifier.trim() || !password.trim() || (mode === 'register' && !name.trim())}
           className="w-full"
         >
           <LogIn size={16} /> {mode === 'login' ? 'Log In' : 'Create Account'}

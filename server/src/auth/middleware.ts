@@ -42,7 +42,7 @@ export function requireStudent(req: Request, res: Response, next: NextFunction):
     return;
   }
   const student = getStudentById(payload.sub);
-  if (!student || student.token_version !== payload.tokenVersion) {
+  if (!student || student.must_change_password || student.token_version !== payload.tokenVersion) {
     res.status(401).json({ error: 'Session expired, please log in again' });
     return;
   }

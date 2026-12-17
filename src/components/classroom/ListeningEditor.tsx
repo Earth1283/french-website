@@ -1,5 +1,7 @@
-import { Plus, Trash2 } from 'lucide-react';
+import { useState } from 'react';
+import { Plus, Trash2, Upload } from 'lucide-react';
 import { Button } from '../ui/Button';
+import { RecordingPlayer } from './RecordingPlayer';
 import { ListeningPlayer } from '../exam/ListeningPlayer';
 import { LISTENING_DOCS } from '../../data/exam/listening';
 import type { ClassroomListeningBody } from '../../types/classroom';
@@ -13,6 +15,7 @@ export interface ListeningDraft {
   situation: string;
   plays: number;
   lines: LineRow[];
+  audio: { name: string; allowSeeking: boolean; file?: File } | null;
   questions: QuestionRow[];
 }
 
@@ -21,6 +24,7 @@ export function blankListeningDraft(): ListeningDraft {
     level: '',
     situation: '',
     plays: 2,
+    audio: null,
     lines: [{ speaker: '', text: '' }],
     questions: [{ type: 'multiple-choice', prompt: '', optionsText: '', answer: '', explanation: '' }],
   };
@@ -31,7 +35,8 @@ export function listeningDraftFromBody(body: Omit<ClassroomListeningBody, 'kind'
     level: body.level ?? '',
     situation: body.situation ?? '',
     plays: body.plays,
-    lines: body.script.map(l => ({ speaker: l.speaker ?? '', text: l.text })),
+    audio: 'audio' in body ? body.audio ?? null : null,
+    lines: body.script.length ? body.script.map(l => ({ speaker: l.speaker ?? '', text: l.text })) : [{ speaker: '', text: '' }],
     questions: body.questions.map(q => ({
       type: q.type,
       prompt: q.prompt,
@@ -59,7 +64,7 @@ export function listeningBodyFromDraft(d: ListeningDraft, xpReward: number): Cla
         ...(q.explanation.trim() ? { explanation: q.explanation.trim() } : {}),
       };
     });
-  if (script.length === 0) return 'Write at least one line of the script.';
+  if (script.length === 0 && !d.audio) return 'Write a script or upload an audio file.';
   if (questions.length === 0) return 'Add at least one complete question.';
   const bad = questions.findIndex(q => q.type === 'multiple-choice' && !q.options?.includes(q.answer));
   if (bad >= 0) return `Question ${bad + 1}: the correct answer must be one of the options, spelled exactly the same.`;
@@ -69,6 +74,7 @@ export function listeningBodyFromDraft(d: ListeningDraft, xpReward: number): Cla
     situation: d.situation.trim(),
     plays: d.plays,
     script,
+    ...(d.audio ? { audio: { name: d.audio.name, allowSeeking: d.audio.allowSeeking } } : {}),
     questions,
     xpReward,
   };
@@ -77,10 +83,13 @@ export function listeningBodyFromDraft(d: ListeningDraft, xpReward: number): Cla
 interface Props {
   value: ListeningDraft;
   onChange: (d: ListeningDraft) => void;
+  contentId?: string;
   onImportTitle?: (title: string) => void;
 }
 
-export function ListeningEditor({ value: d, onChange, onImportTitle }: Props) {
+export function ListeningEditor({ value: d, onChange, contentId, onImportTitle }: Props) {
+  const [audioError, setAudioError] = useState('');
+  const audioSource = d.audio && (d.audio.file ?? (contentId ? `/api/teacher/content/${contentId}/audio` : null));
   const set = (patch: Partial<ListeningDraft>) => onChange({ ...d, ...patch });
   const setLine = (i: number, patch: Partial<LineRow>) => set({ lines: d.lines.map((l, j) => (j === i ? { ...l, ...patch } : l)) });
   const setQuestion = (i: number, patch: Partial<QuestionRow>) =>
@@ -99,6 +108,7 @@ export function ListeningEditor({ value: d, onChange, onImportTitle }: Props) {
               onChange={e => {
                 const doc = LISTENING_DOCS.find(x => x.id === e.target.value);
                 if (!doc) return;
+                setAudioError('');
                 onChange(listeningDraftFromBody(doc));
                 onImportTitle?.(doc.title);
               }}
@@ -135,10 +145,52 @@ export function ListeningEditor({ value: d, onChange, onImportTitle }: Props) {
         </div>
       </div>
 
+      <section aria-labelledby="listening-recording-heading">
+        <h2 id="listening-recording-heading" className="section-label">Recording</h2>
+        <div className="inset-group p-4 space-y-3">
+          <label className="text-sm font-medium flex items-center gap-2" htmlFor="listening-audio-file">
+            <Upload size={16} /> {d.audio ? 'Replace audio file' : 'Upload audio'}
+          </label>
+          <input id="listening-audio-file" type="file" className="ios-input py-2 text-sm"
+            accept=".mp3,.m4a,.wav,.ogg,.oga,.opus,.flac,.webm,audio/*" onChange={event => {
+              const file = event.currentTarget.files?.[0];
+              event.currentTarget.value = '';
+              if (!file) return;
+              if (!/\.(mp3|m4a|wav|ogg|oga|opus|flac|webm)$/i.test(file.name) || !file.size || file.size > 25 * 1024 * 1024) {
+                setAudioError('Choose an MP3, M4A, WAV, OGG, FLAC or WebM audio file up to 25 MB.');
+                return;
+              }
+              setAudioError('');
+              set({ audio: { name: file.name.slice(0, 255), allowSeeking: d.audio?.allowSeeking ?? false, file } });
+            }} />
+          {audioError && <p role="alert" className="text-sm text-danger">{audioError}</p>}
+          {d.audio ? (
+            <>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="min-w-0 break-all text-sm text-secondary">{d.audio.name}</p>
+                <Button size="sm" variant="ghost" onClick={() => { set({ audio: null }); setAudioError(''); }}>
+                  <Trash2 size={15} /> Remove recording
+                </Button>
+              </div>
+              <label className="flex items-center gap-2 text-sm font-medium">
+                <input type="checkbox" checked={d.audio.allowSeeking} onChange={event => {
+                  if (d.audio) set({ audio: { ...d.audio, allowSeeking: event.target.checked } });
+                }} />
+                Allow seeking
+              </label>
+              <p className="text-xs text-muted">Students can jump to any point in the recording when seeking is enabled.</p>
+              {audioSource && <RecordingPlayer source={audioSource} maxPlays={null} allowSeeking={d.audio.allowSeeking} />}
+            </>
+          ) : <p className="text-xs text-muted">MP3, M4A, WAV, OGG, FLAC or WebM, up to 25 MB. Your recording uploads when you save.</p>}
+        </div>
+      </section>
+
       <section>
-        <div className="section-label">Script</div>
+        <div className="section-label">{d.audio ? 'Transcript (optional)' : 'Script'}</div>
         <p className="text-xs text-muted mb-2 px-1">
-          Read aloud by the student's browser. Give each speaker a name to get a different voice; leave it blank for an announcement.
+          {d.audio
+            ? 'Students can read the transcript after submitting their answers.'
+            : 'The student’s browser reads your script aloud. Give each speaker a name to use different voices.'}
         </p>
         <div className="inset-group">
           {d.lines.map((line, i) => (
@@ -174,7 +226,7 @@ export function ListeningEditor({ value: d, onChange, onImportTitle }: Props) {
             </Button>
           </div>
         </div>
-        {previewScript.length > 0 && (
+        {!d.audio && previewScript.length > 0 && (
           <div className="mt-3">
             <ListeningPlayer key={JSON.stringify(previewScript)} script={previewScript} maxPlays={null} allowRateChange />
           </div>

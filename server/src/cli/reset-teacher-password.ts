@@ -1,12 +1,12 @@
 import { hashPassword } from '../auth/hash.js';
 import { db } from '../db/connection.js';
 import { runMigrations } from '../db/migrate.js';
-import { getTeacherByEmail, updateTeacherPassword } from '../db/queries/teachers.js';
+import { getTeacherByLogin, updateTeacherPassword } from '../db/queries/teachers.js';
 
-const [, , email, newPassword] = process.argv;
+const [, , identifier, newPassword] = process.argv;
 
-if (!email || !newPassword) {
-  console.error('Usage: npm run reset-teacher-password -- <email> <new-password>');
+if (!identifier || !newPassword) {
+  console.error('Usage: npm run reset-teacher-password -- <username-or-email> <new-password>');
   process.exit(1);
 }
 if (newPassword.length < 8) {
@@ -16,11 +16,11 @@ if (newPassword.length < 8) {
 
 runMigrations(db);
 
-const teacher = getTeacherByEmail(email.trim().toLowerCase());
+const teacher = getTeacherByLogin(identifier.trim().toLowerCase());
 if (!teacher) {
-  console.error(`No teacher account found with email ${email}`);
+  console.error(`No teacher account found with username or email ${identifier}`);
   process.exit(1);
 }
 
 updateTeacherPassword(teacher.id, await hashPassword(newPassword));
-console.log(`Password updated for ${teacher.name} <${teacher.email}>. They'll need to log in again everywhere.`);
+console.log(`Password updated for ${teacher.name} <${teacher.username ?? teacher.email}>. They'll need to log in again everywhere.`);

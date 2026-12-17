@@ -22,8 +22,8 @@ export function ClassroomPrivacyNotice() {
   return (
     <div className="space-y-4">
       <Row icon={<Eye size={13} />} title="Your teacher can see">
-        Your name, email, which classes you've joined, and — per assignment — whether you completed it and
-        your score. They can also see, for the whole class at once, which questions students commonly get
+        Your name, sign-in username or email, language level when one is set, class memberships,
+        assignment completion and scores. They can also see, for the whole class at once, which questions students commonly get
         wrong — as a chart of counts, not a list of who missed what.
       </Row>
       <Row icon={<Lock size={13} />} title="Assignment messages">
@@ -34,9 +34,8 @@ export function ClassroomPrivacyNotice() {
         anonymous.
       </Row>
       <Row icon={<KeyRound size={13} />} title="About your password">
-        It's stored as an unreadable hash — nobody, including your teacher, can see it. If you forget it,
-        your teacher <em>can</em> set a new one for your account (there's no self-service email reset on a
-        self-hosted server), which logs you out everywhere until you sign in again with the new one.
+        The server stores a password hash. If your teacher gives you a temporary password, choose your
+        own at first sign-in. Your recovery code or a teacher reset can help if you forget your password.
       </Row>
       <Row icon={<Lock size={13} />} title="Stays private">
         Which specific question <em>you personally</em> got wrong (only class-wide patterns are visible, not

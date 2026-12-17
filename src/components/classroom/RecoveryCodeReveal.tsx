@@ -4,13 +4,13 @@ import { Button } from '../ui/Button';
 
 interface RecoveryCodeRevealProps {
   code: string;
-  email: string;
+  identifier: string;
   backendUrl: string | null;
   onDone?: () => void;
   doneLabel?: string;
 }
 
-export function RecoveryCodeReveal({ code, email, backendUrl, onDone, doneLabel = 'Continue' }: RecoveryCodeRevealProps) {
+export function RecoveryCodeReveal({ code, identifier, backendUrl, onDone, doneLabel = 'Continue' }: RecoveryCodeRevealProps) {
   const [copied, setCopied] = useState(false);
 
   async function copy() {
@@ -22,14 +22,14 @@ export function RecoveryCodeReveal({ code, email, backendUrl, onDone, doneLabel 
   function download() {
     const body = [
       'Bonjour Survival — Classroom Recovery Code',
-      `Account: ${email}`,
+      `Account: ${identifier}`,
       backendUrl ? `Server: ${backendUrl}` : null,
       `Generated: ${new Date().toISOString()}`,
       '',
       `Recovery code: ${code}`,
       '',
       "Keep this somewhere safe. If you forget your password, use this code",
-      '(with your email) on the "Forgot password?" screen to set a new one.',
+      '(with your username or email) on the "Forgot password?" screen to set a new one.',
       'This code stops working as soon as you use it once — you get a new one then.',
     ]
       .filter(Boolean)
@@ -69,9 +69,11 @@ export function RecoveryCodeReveal({ code, email, backendUrl, onDone, doneLabel 
       </p>
 
       <div className="flex gap-2">
-        <Button variant="tinted" size="sm" onClick={copy} className="flex-1 justify-center">
-          {copied ? <Check size={14} /> : <Copy size={14} />} {copied ? 'Copied' : 'Copy'}
-        </Button>
+        {navigator.clipboard && (
+          <Button variant="tinted" size="sm" onClick={copy} className="flex-1 justify-center">
+            {copied ? <Check size={14} /> : <Copy size={14} />} {copied ? 'Copied' : 'Copy'}
+          </Button>
+        )}
         <Button variant="secondary" size="sm" onClick={download} className="flex-1 justify-center">
           <Download size={14} /> Download as file
         </Button>

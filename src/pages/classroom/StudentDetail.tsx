@@ -187,7 +187,7 @@ export function StudentDetail() {
         </div>
         <h1 className="text-3xl font-bold text-primary">{student.name}</h1>
         <p className="text-sm text-muted">
-          {student.email} · {describeLastActive(student.lastActiveAt)}
+          {[student.username ?? student.email, student.level, describeLastActive(student.lastActiveAt)].filter(Boolean).join(' · ')}
         </p>
         {student.reasons.length > 0 && (
           <p className="text-xs font-medium mt-1.5" style={{ color: 'var(--danger)' }}>

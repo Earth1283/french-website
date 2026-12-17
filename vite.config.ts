@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { defineConfig, type Plugin, type PluginOption } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
+import { viteStaticCopy } from 'vite-plugin-static-copy';
 
 const isTauri = !!process.env.TAURI_ENV_PLATFORM;
 
@@ -71,7 +72,17 @@ function appServiceWorker(base: string): Plugin {
 export default defineConfig(({ command, isPreview }) => {
   const mountPath = process.env.SITE_BASE_PATH?.replace(/^\/+|\/+$/g, '');
   const base = (command === 'build' || isPreview) && !isTauri && mountPath ? `/${mountPath}/` : '/';
-  const plugins: PluginOption[] = [react(), tailwindcss()];
+  const plugins: PluginOption[] = [
+    react(),
+    tailwindcss(),
+    viteStaticCopy({
+      targets: ['cmaps', 'standard_fonts', 'wasm', 'iccs'].map(directory => ({
+        src: `node_modules/pdfjs-dist/${directory}/*`,
+        dest: `pdf-resources/${directory}`,
+        rename: { stripBase: true },
+      })),
+    }),
+  ];
   if (!isTauri) {
     plugins.push(appServiceWorker(base));
     if (process.env.SITE_ORIGIN) plugins.push(socialMetadata(new URL(base, process.env.SITE_ORIGIN)));

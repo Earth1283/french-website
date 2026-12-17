@@ -23,6 +23,7 @@ const loadReview = () => import('./pages/Review');
 const loadFocus = () => import('./pages/Focus');
 const loadAdaptiveTest = () => import('./pages/AdaptiveTest');
 const loadExamHub = () => import('./pages/exam/ExamHub');
+const loadReadingLibrary = () => import('./pages/ReadingLibrary');
 const loadReadingExercise = () => import('./pages/exam/ReadingExercise');
 const loadListeningExercise = () => import('./pages/exam/ListeningExercise');
 const loadWritingExercise = () => import('./pages/exam/WritingExercise');
@@ -52,6 +53,7 @@ const Notebook = lazy(() => loadNotebook().then(m => ({ default: m.Notebook })))
 const Review = lazy(() => loadReview().then(m => ({ default: m.Review })));
 const AdaptiveTest = lazy(() => loadAdaptiveTest().then(m => ({ default: m.AdaptiveTest })));
 const ExamHub = lazy(() => loadExamHub().then(m => ({ default: m.ExamHub })));
+const ReadingLibrary = lazy(() => loadReadingLibrary().then(m => ({ default: m.ReadingLibrary })));
 const ReadingExercise = lazy(() => loadReadingExercise().then(m => ({ default: m.ReadingExercise })));
 const ListeningExercise = lazy(() => loadListeningExercise().then(m => ({ default: m.ListeningExercise })));
 const WritingExercise = lazy(() => loadWritingExercise().then(m => ({ default: m.WritingExercise })));
@@ -121,6 +123,7 @@ function AnimatedRoutes() {
           <Route path="/converse" element={<PageTransition keyProp="converse"><Conversation /></PageTransition>} />
           <Route path="/test" element={<PageTransition keyProp="test"><AdaptiveTest /></PageTransition>} />
           <Route path="/exam" element={<PageTransition keyProp="exam"><ExamHub /></PageTransition>} />
+          <Route path="/reading/:documentId?" element={<ReadingLibrary />} />
           <Route path="/exam/reading/:docId" element={<PageTransition keyProp="exam-reading"><ReadingExercise /></PageTransition>} />
           <Route path="/exam/listening/:docId" element={<PageTransition keyProp="exam-listening"><ListeningExercise /></PageTransition>} />
           <Route path="/exam/writing/:taskId" element={<PageTransition keyProp="exam-writing"><WritingExercise /></PageTransition>} />
