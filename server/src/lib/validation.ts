@@ -295,3 +295,7 @@ export const addCoTeacherSchema = z.object(loginFields)
 export const joinClassAsTeacherSchema = z.object({
   inviteCode: z.string().trim().min(1),
 });
+
+export const printAccountsSchema = z.object({ ids: z.array(z.string().uuid()).min(1).max(50).optional() });
+export const setupCodeSchema = z.object({ code: z.string().regex(/^[A-Za-z0-9_-]{43}$/) });
+export const redeemSetupSchema = setupCodeSchema.extend({ newPassword: password });

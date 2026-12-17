@@ -1,3 +1,4 @@
+import { SignInSheets } from './SignInSheets';
 import { useState } from 'react';
 import { Download, UserPlus } from 'lucide-react';
 import { classroomApi, ClassroomApiError } from '../../services/classroom';
@@ -13,8 +14,8 @@ interface RegisteredStudent {
   temporaryPassword: boolean;
 }
 
-export function BatchStudentRegistration({ classId, className, onRegistered }: {
-  classId: string; className: string; onRegistered: () => Promise<void>;
+export function BatchStudentRegistration({ classId, className, hasStudents, onRegistered }: {
+  classId: string; className: string; hasStudents: boolean; onRegistered: () => Promise<void>;
 }) {
   const [open, setOpen] = useState(false);
   const [lines, setLines] = useState('');
@@ -79,9 +80,12 @@ export function BatchStudentRegistration({ classId, className, onRegistered }: {
 
   if (!open) {
     return (
-      <Button size="sm" variant="secondary" onClick={() => setOpen(true)} className="mb-3">
-        <UserPlus size={15} /> Register students
-      </Button>
+      <>
+        {hasStudents && <SignInSheets classId={classId} className={className} />}
+        <Button size="sm" variant="secondary" onClick={() => setOpen(true)} className="mb-3">
+          <UserPlus size={15} /> Register students
+        </Button>
+      </>
     );
   }
 
@@ -95,6 +99,7 @@ export function BatchStudentRegistration({ classId, className, onRegistered }: {
           <p className="text-sm text-secondary" role="status">
             {credentials.length} {credentials.length === 1 ? 'student was' : 'students were'} enrolled. Save these details before closing.
           </p>
+          {temporaryPassword && <SignInSheets classId={classId} className={className} ids={credentials.map(s => s.id)} />}
           <dl className="divide-y divide-[var(--border)]">
             {credentials.map(student => (
               <div key={student.id} className="grid sm:grid-cols-[1fr_1.5fr] items-start gap-1 sm:gap-4 py-2">
@@ -122,7 +127,7 @@ export function BatchStudentRegistration({ classId, className, onRegistered }: {
             <input type="checkbox" checked={temporaryPassword} onChange={event => setTemporaryPassword(event.target.checked)} />
             Use temporary passwords
           </label>
-          <p className="text-xs text-muted">Each student gets a username and a generated password. Temporary passwords must be changed at first sign-in.</p>
+          <p className="text-xs text-muted">Each student gets a username and a generated password. Keep temporary passwords enabled to print one-time QR codes for password setup.</p>
           <div className="flex flex-wrap gap-2">
             <Button size="sm" type="submit" disabled={saving || !lines.trim()}>
               <UserPlus size={15} /> {saving ? 'Registering…' : 'Create accounts'}

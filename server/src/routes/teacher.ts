@@ -1,3 +1,5 @@
+import { printAccounts } from '../db/queries/studentSetup.js';
+import { printAccountsSchema } from '../lib/validation.js';
 import { textbooks } from './textbooks.js';
 import { randomBytes } from 'node:crypto';
 import type { Request, Response } from 'express';
@@ -292,6 +294,14 @@ teacherRouter.get('/classes/:classId/roster', (req, res) => {
     return;
   }
   res.json({ roster: getRoster(access.cls.id) });
+});
+
+teacherRouter.post('/classes/:classId/sign-in-sheets', (req, res) => {
+  const access = accessibleClass(req, req.params.classId);
+  if (!access || access.cls.archived_at) return res.status(404).json({ error: 'Active class not found' });
+  const parsed = printAccountsSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'Invalid student selection' });
+  res.set('Cache-Control', 'no-store').json(printAccounts(access.cls.id, parsed.data.ids));
 });
 
 teacherRouter.post('/classes/:classId/students/batch', async (req, res) => {

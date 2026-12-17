@@ -511,6 +511,7 @@ export function Workspace() {
               </button>
             ))}
           </div>
+          {tab === 'People' && manage && <Link className="outlineBtn" to={'/classes/' + id + '?tab=roster'}>Manage roster and print sign-in details</Link>}
           {tab === 'People' && <People id={id} teacher={teacher} />}
           {tab === 'Settings' && manage && (
             <>

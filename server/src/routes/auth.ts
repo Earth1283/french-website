@@ -1,3 +1,5 @@
+import { pendingAccount, redeemSetup } from '../db/queries/studentSetup.js';
+import { setupCodeSchema, redeemSetupSchema } from '../lib/validation.js';
 import { Router } from 'express';
 import { requireStudent, requireTeacher } from '../auth/middleware.js';
 import { hashPassword, verifyPassword } from '../auth/hash.js';
@@ -144,6 +146,27 @@ authRouter.post('/student/login', async (req, res) => {
   }
   const token = signToken({ sub: student.id, role: 'student', tokenVersion: student.token_version });
   res.json({ token, student: accountProfile(student) });
+});
+
+const invalidSetup = { error: 'This code has expired or already been used. Sign in or ask your teacher for a new slip.' };
+
+authRouter.post('/student/setup', (req, res) => {
+  const parsed = setupCodeSchema.safeParse(req.body);
+  const account = parsed.success && pendingAccount(parsed.data.code);
+  if (!account) return res.status(401).json(invalidSetup);
+  res.set('Cache-Control', 'no-store').json({ name: account.name, className: account.className });
+});
+
+authRouter.post('/student/setup/finish', async (req, res) => {
+  const parsed = redeemSetupSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
+  const { code, newPassword } = parsed.data;
+  if (!pendingAccount(code)) return res.status(401).json(invalidSetup);
+  const recoveryCode = generateRecoveryCode();
+  const student = redeemSetup(code, await hashPassword(newPassword), hashRecoveryCode(recoveryCode));
+  if (!student) return res.status(401).json(invalidSetup);
+  const token = signToken({ sub: student.id, role: 'student', tokenVersion: student.token_version });
+  res.set('Cache-Control', 'no-store').json({ token, student: accountProfile(student), recoveryCode });
 });
 
 authRouter.post('/student/set-permanent-password', async (req, res) => {

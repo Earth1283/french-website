@@ -151,6 +151,8 @@ function AnimatedRoutes() {
   );
 }
 
+const StudentSetup = lazy(() => import('./pages/classroom/StudentSetup').then(m => ({ default: m.StudentSetup })));
+
 function AppContent() {
   const darkMode = useProgressStore(s => s.darkMode);
   const accentColor = useProgressStore(s => s.accentColor);
@@ -176,6 +178,8 @@ function AppContent() {
     document.documentElement.style.setProperty('--accent', accentColor === '#E63946' ? '#c54030' : accentColor);
     document.documentElement.style.setProperty('--accent-hover', ACCENT_HOVER[accentColor] ?? accentColor);
   }, [accentColor]);
+
+  if (pathname === '/classes/setup') return <Suspense fallback={null}><StudentSetup /></Suspense>;
 
   // Ambient pages get a bare, chrome-less shell; everything else gets the app
   // chrome (nav + padded main) with the animated route transitions.

@@ -443,7 +443,7 @@ export function ClassDetail() {
               </button>
             )}
           </div>
-          {!cls.archived_at && <BatchStudentRegistration key={cls.id} classId={cls.id} className={cls.name} onRegistered={load} />}
+          {!cls.archived_at && <BatchStudentRegistration key={cls.id} classId={cls.id} className={cls.name} hasStudents={!!roster?.length} onRegistered={load} />}
           <div className="inset-group">
             {roster?.length === 0 && <p className="p-4 text-sm text-muted">No students enrolled yet.</p>}
             {roster?.map((s) => (
