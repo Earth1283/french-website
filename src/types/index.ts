@@ -144,11 +144,16 @@ export type LearnerGoal = 'trip' | 'moving' | 'exam' | 'fun';
 
 export type PriorLevel = 'none' | 'some' | 'placed';
 
+export const CEFR_LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'] as const;
+export type CefrLevel = typeof CEFR_LEVELS[number];
+
 export interface LearnerProfile {
   goals: LearnerGoal[];
   /** YYYY-MM-DD the learner needs French by (a trip, a move, an exam), or null. */
   targetDate: string | null;
   priorLevel: PriorLevel;
+  currentCefr?: CefrLevel;
+  targetCefr?: CefrLevel;
 }
 
 export type LessonSkill =

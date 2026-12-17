@@ -1,3 +1,4 @@
+import { CEFR_LEVELS } from '../types';
 import { z } from 'zod';
 import type { Mistake } from '../types/notebook';
 import { RUBRIC_CRITERION_IDS, type RubricBand } from '../../server/src/shared/writingRubric';
@@ -88,6 +89,8 @@ const backupSchema = z.object({
   learnerProfile: z.object({
     goals: z.array(z.enum(['trip', 'moving', 'exam', 'fun'])), targetDate: z.string().nullable(),
     priorLevel: z.enum(['none', 'some', 'placed']),
+    currentCefr: z.enum(CEFR_LEVELS).optional(),
+    targetCefr: z.enum(CEFR_LEVELS).optional(),
   }).nullable().optional(),
   exerciseStats: z.record(z.object({ attempts: count, correct: count, lastCorrect: z.boolean() })).optional(),
   notebook: z.object({
