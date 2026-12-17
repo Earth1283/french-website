@@ -4,7 +4,7 @@ import { Lock, ChevronRight } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { TAP_TRANSITION } from '../../utils/motion';
 import { ProgressBar } from '../layout/ProgressBar';
-import { AdvancedLevelTag } from '../ui/LevelTag';
+import { AdvancedLevelTag, displayedLevel } from '../ui/LevelTag';
 import type { Unit } from '../../types';
 
 interface UnitCardProps {
@@ -27,7 +27,7 @@ export function UnitCard({ unit, progress, isLocked, testedOut = false }: UnitCa
       }`}
     >
       <div className="flex items-start justify-between gap-2">
-        <span className="number" style={{borderBottom:'3px solid '+unit.color}}>{String(UNITS.indexOf(unit)+1).padStart(2,'0')}</span>
+        <span className="number" style={{borderBottom:'3px solid '+unit.color}}>{String(UNITS.findIndex(u => u.id === unit.id)+1).padStart(2,'0')}</span>
         <div className="flex flex-col items-end gap-1.5">
           {isLocked && (
             <span className="flex items-center gap-1 text-xs text-muted font-medium">
@@ -58,7 +58,7 @@ export function UnitCard({ unit, progress, isLocked, testedOut = false }: UnitCa
           {unit.level === 'a1' && <span className="a1-tag">A1</span>}
           {unit.level === 'a1-a2' && (
             <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[0.68rem] font-bold bg-teal-100 text-teal-600 dark:bg-teal-900/30 dark:text-teal-300">
-              A1→A2
+              {displayedLevel(unit) === 'a2' ? 'A2' : 'A1→A2'}
             </span>
           )}
           <AdvancedLevelTag unit={unit} />

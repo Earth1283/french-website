@@ -27,8 +27,8 @@ export function useLearningPath() {
   );
 
   const fixUps = useMemo(
-    () => getFixUps(completedLessons, { exerciseStats, srsData, latestTest }, prereqsOf),
-    [completedLessons, exerciseStats, srsData, latestTest],
+    () => getFixUps(completedLessons, { exerciseStats, srsData, latestTest }, prereqsOf, 3, path.units),
+    [completedLessons, exerciseStats, srsData, latestTest, path.units],
   );
 
   return { path, fixUps, profile };

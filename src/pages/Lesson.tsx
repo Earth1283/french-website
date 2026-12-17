@@ -1,8 +1,9 @@
-import { useState, useEffect, lazy, Suspense } from 'react';
+import { useState, useMemo, useEffect, lazy, Suspense } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { TAP_TRANSITION, STEP_FORWARD } from '../utils/motion';
 import { ArrowRight, ChevronLeft, ChevronRight, Bookmark, BookOpen, Sparkles } from 'lucide-react';
+import { learnUnits } from '../utils/learningPath';
 import { UNITS } from '../data/units';
 import { getDeepLessonPages, hasDeepLesson, type MarkdownPage } from '../content/deepLessons';
 import { hasInteractive } from '../interactive/registry';
@@ -45,7 +46,10 @@ function loadSavedProgress(lessonId: string | undefined): SavedProgress | null {
 
 export function Lesson() {
   const { slug, lessonId } = useParams<{ slug: string; lessonId: string }>();
-  const unit = UNITS.find(u => u.slug === slug);
+  const currentCefr = useLearnerStore(s => s.profile?.currentCefr);
+  const units = useMemo(() => learnUnits(currentCefr), [currentCefr]);
+  const unit = units.find(u => u.slug === slug && u.lessons.some(l => l.id === lessonId))
+    ?? UNITS.find(u => u.slug === slug);
   const lesson = unit?.lessons.find(l => l.id === lessonId);
 
   const { earnedBadges: prevBadges, completedLessons, bookmarkedLessons } = useProgressStore();

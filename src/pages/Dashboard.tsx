@@ -1,3 +1,4 @@
+import { displayedLevel } from '../components/ui/LevelTag';
 import { useState, useRef, useEffect, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
@@ -372,7 +373,7 @@ export function Dashboard() {
             <p>
               Unit {UNITS.findIndex((u) => u.id === next.unit.id) + 1} <span>·</span> Lesson{' '}
               {next.unit.lessons.findIndex((l) => l.id === next.lesson.id) + 1} of {next.unit.lessons.length}{' '}
-              <span>·</span> {next.unit.level.toUpperCase()}
+              <span>·</span> {displayedLevel(next.unit).toUpperCase()}
             </p>
             <Link className="solidBtn" to={'/unit/' + next.unit.slug + '/lesson/' + next.lesson.id}>
               {done.length ? 'Continue' : 'Start lesson'} <ArrowRight size={19} />
@@ -405,7 +406,7 @@ export function Dashboard() {
             const count = u.lessons.filter((l) => done.includes(l.id)).length;
             return (
               <Link key={u.id} to={'/unit/' + u.slug} className="row">
-                <strong className={'number n' + i}>{String(UNITS.indexOf(u) + 1).padStart(2, '0')}</strong>
+                <strong className={'number n' + i}>{String(UNITS.findIndex(unit => unit.id === u.id) + 1).padStart(2, '0')}</strong>
                 <div>
                   <b>{u.tagline}</b>
                   <p>{u.title}</p>

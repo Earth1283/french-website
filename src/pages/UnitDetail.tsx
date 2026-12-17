@@ -2,6 +2,8 @@ import { useParams, Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { TAP_TRANSITION } from '../utils/motion';
 import { ChevronLeft, CheckCircle2, Circle, ChevronRight, Lock, BookOpen, Sparkles } from 'lucide-react';
+import { useLearnerStore } from '../stores/learnerStore';
+import { learnUnits } from '../utils/learningPath';
 import { UNITS } from '../data/units';
 import { hasDeepLesson } from '../content/deepLessons';
 import { hasInteractive } from '../interactive/registry';
@@ -11,7 +13,8 @@ import { AdvancedLevelTag } from '../components/ui/LevelTag';
 
 export function UnitDetail() {
   const { slug } = useParams<{ slug: string }>();
-  const unit = UNITS.find(u => u.slug === slug);
+  const current = useLearnerStore(s => s.profile?.currentCefr);
+  const unit = learnUnits(current).find(u => u.slug === slug) ?? UNITS.find(u => u.slug === slug);
   const { completedLessons, isUnit12Unlocked } = useProgressStore();
 
   if (!unit) {
@@ -60,7 +63,7 @@ export function UnitDetail() {
         {/* Header */}
         <div className="card p-6 mb-6 relative overflow-hidden">
           <div className="flex items-start gap-4">
-            <span className="number" style={{borderBottom:'3px solid '+unit.color}}>{String(UNITS.indexOf(unit)+1).padStart(2,'0')}</span>
+            <span className="number" style={{borderBottom:'3px solid '+unit.color}}>{String(UNITS.findIndex(u => u.id === unit.id)+1).padStart(2,'0')}</span>
             <div className="flex-1">
               <div className="flex flex-wrap items-center gap-2 mb-1">
                 <h1 className="text-2xl font-bold text-primary">{unit.title}</h1>

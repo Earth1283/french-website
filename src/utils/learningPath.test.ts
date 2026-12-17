@@ -123,3 +123,34 @@ describe('daysBetween', () => {
     expect(daysBetween('2026-09-18', '2026-10-18')).toBe(30);
   });
 });
+
+describe('current CEFR level', () => {
+  it.each([
+    ['A1', ['pre-a1', 'a1', 'a2', 'b1', 'b2']],
+    ['A2', ['a1', 'a2', 'b1', 'b2']],
+    ['B1', ['a2', 'b1', 'b2']],
+    ['B2', ['b1', 'b2']],
+    ['C1', ['b2']],
+    ['C2', []],
+  ] as const)('keeps at most one band below %s in Learn and its recommendations', (currentCefr, expected) => {
+    const units = (['pre-a1', 'a1', 'a2', 'b1', 'b2'] as const).map(level => unit(level, 1, level));
+    const result = path({ profile: profile({ currentCefr, goals: ['exam'], targetCefr: 'C2' }), units, meta: {} });
+    expect(result.units.map(u => u.level)).toEqual(expected);
+    expect(result.steps.map(s => s.unit.level)).toEqual(expected);
+  });
+
+  it('keeps the upper lessons of mixed units without pulling lower prerequisites back in', () => {
+    const mixed = unit('mixed', 2, 'a2-b1');
+    const result = path({
+      profile: profile({ currentCefr: 'B2', goals: ['exam'] }),
+      units: [mixed],
+      meta: {
+        'mixed-1': { ...tagged(1, 1), cefr: 'a2' },
+        'mixed-2': { ...tagged(1, 1, ['mixed-1']), cefr: 'b1' },
+      },
+    });
+    expect(result.steps.map(s => s.lesson.id)).toEqual(['mixed-2']);
+    expect(result.units[0].lessons).toEqual([mixed.lessons[1]]);
+    expect(mixed.lessons).toHaveLength(2);
+  });
+});

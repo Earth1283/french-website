@@ -3,9 +3,8 @@ import { Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { TAP_TRANSITION, REVEAL, FADE } from '../utils/motion';
 import { BookOpen, Bookmark, RotateCcw, ChevronRight, Sparkles, Search, TrendingDown } from 'lucide-react';
-import { UNITS, getTotalLessons } from '../data/units';
+import { UNITS } from '../data/units';
 import { useProgressStore } from '../stores/progressStore';
-import { useLearnerStore } from '../stores/learnerStore';
 import { UnitCard } from '../components/home/UnitCard';
 import { OnboardingModal } from '../components/home/OnboardingModal';
 import { A1Banner } from '../components/home/A1Banner';
@@ -29,14 +28,20 @@ function fuzzyMatch(query: string, target: string): boolean {
 export function Home() {
   const { completedLessons, onboardingDone, isUnit12Unlocked, bookmarkedLessons, srsData } = useProgressStore();
   const [searchQuery, setSearchQuery] = useState('');
-  const preparingForExam = useLearnerStore(s => s.profile?.goals.includes('exam') ?? false);
+  const { path, fixUps, profile } = useLearningPath();
+  const preparingForExam = profile?.goals.includes('exam');
+  const { units } = path;
+  const visibleIds = new Set(units.flatMap(unit => unit.lessons.map(lesson => lesson.id)));
+  const visibleCompleted = completedLessons.filter(id => visibleIds.has(id));
   const unit12Unlocked = isUnit12Unlocked();
 
-  const totalLessons = getTotalLessons();
-  const overallProgress = totalLessons > 0 ? Math.round((completedLessons.length / totalLessons) * 100) : 0;
+  const totalLessons = visibleIds.size;
+  const overallProgress = totalLessons > 0 ? Math.round((visibleCompleted.length / totalLessons) * 100) : 0;
 
-  const { dueCount, nextReviewDate, bookmarkDetails } = useHomeInsights({ completedLessons, srsData, bookmarkedLessons });
-  const { path, fixUps } = useLearningPath();
+  const { dueCount, nextReviewDate, bookmarkDetails } = useHomeInsights({
+    completedLessons: visibleCompleted, srsData,
+    bookmarkedLessons: bookmarkedLessons.filter(id => visibleIds.has(id)),
+  });
   const testedOutUnitIds = new Set(path.testedOutUnitIds);
 
   const todoItems = path.steps.slice(0, 3).map(step => ({
@@ -51,8 +56,12 @@ export function Home() {
 
       <div className="line mb-6">
         <div><h1 className="text-4xl mb-2">Learn French</h1>
-        <p className="text-secondary">{UNITS.length} units from first sounds to B2.</p></div>
-        <div className="w-36 text-sm">{completedLessons.length} of {totalLessons} lessons<ProgressBar value={overallProgress} height={7}/></div>
+        <p className="text-secondary">{units.length
+          ? units.length + ' units' + (units === UNITS ? ' from first sounds to B2.' : ' for your level · ' + profile?.currentCefr)
+          : 'Lessons go up to B2. No units are within one level of C2.'}</p></div>
+        {totalLessons > 0 && (
+          <div className="w-36 text-sm">{visibleCompleted.length} of {totalLessons} lessons<ProgressBar value={overallProgress} height={7}/></div>
+        )}
       </div>
       {todoItems.length > 0 && onboardingDone && (
         <div
@@ -62,7 +71,7 @@ export function Home() {
         </div>
       )}
 
-      <A1Banner />
+      {units.some(unit => unit.level === 'a1') && <A1Banner />}
 
       {onboardingDone && <PathPanel path={path} />}
 
@@ -146,7 +155,7 @@ export function Home() {
                     className="w-8 h-8 rounded-[10px] flex items-center justify-center text-base flex-shrink-0"
                     style={{ backgroundColor: `color-mix(in srgb, ${unit.color} 15%, transparent)` }}
                   >
-                    {UNITS.indexOf(unit)+1}
+                    {UNITS.findIndex(u => u.id === unit.id)+1}
                   </span>
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-semibold text-primary truncate">{lesson.title}</p>
@@ -174,7 +183,7 @@ export function Home() {
                 to={`/unit/${unit.slug}/lesson/${lesson.id}`}
                 className="no-underline chip ios-press hover:bg-[var(--bg-card-hover)]"
               >
-                <span>{UNITS.indexOf(unit)+1}</span>
+                <span>{UNITS.findIndex(u => u.id === unit.id)+1}</span>
                 <span>{lesson.title}</span>
               </Link>
             ))}
@@ -182,6 +191,7 @@ export function Home() {
         </div>
       )}
 
+      {units.length > 0 && <>
       {/* Unit Search */}
       <div className="relative mb-6">
         <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" style={{ color: 'var(--text-muted)' }} />
@@ -196,7 +206,7 @@ export function Home() {
 
       {/* Unit Grid — grouped by level, or flat filtered results */}
       {(() => {
-        const unitWithMeta = UNITS.map(unit => {
+        const unitWithMeta = units.map(unit => {
           const completedCount = unit.lessons.filter(l => completedLessons.includes(l.id)).length;
           const progress = Math.round((completedCount / unit.lessons.length) * 100);
           const isLocked = unit.id === 'slang' && !unit12Unlocked;
@@ -223,7 +233,7 @@ export function Home() {
           { label: 'Core French', units: unitWithMeta.filter(({ unit }) => unit.level === 'a1') },
           { label: 'Going Further', units: unitWithMeta.filter(({ unit }) => unit.level === 'a1-a2') },
           { label: 'Bonus', units: unitWithMeta.filter(({ unit }) => unit.level === 'a2') },
-          { label: 'Connecting the Dots · A2→B1', units: unitWithMeta.filter(({ unit }) => unit.level === 'a2-b1') },
+          { label: profile?.currentCefr === 'B2' ? 'Connecting the Dots · B1' : 'Connecting the Dots · A2→B1', units: unitWithMeta.filter(({ unit }) => unit.level === 'a2-b1') },
           { label: 'Independent · B1', units: unitWithMeta.filter(({ unit }) => unit.level === 'b1') },
           { label: 'Confident · B2', units: unitWithMeta.filter(({ unit }) => unit.level === 'b2') },
         ];
@@ -251,6 +261,7 @@ export function Home() {
       >
         All units are skippable. No judgment. Learn what you need.
       </p>
+      </>}
     </div>
   );
 }

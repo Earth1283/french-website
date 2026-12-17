@@ -125,8 +125,8 @@ export interface FixUp {
   score: number;
 }
 
-function findLesson(lessonId: string): { unit: Unit; lesson: Lesson } | undefined {
-  for (const unit of UNITS) {
+function findLesson(lessonId: string, units: Unit[]): { unit: Unit; lesson: Lesson } | undefined {
+  for (const unit of units) {
     const lesson = unit.lessons.find(l => l.id === lessonId);
     if (lesson) return { unit, lesson };
   }
@@ -161,18 +161,19 @@ export function getFixUps(
   evidence: MasteryEvidence,
   prereqsOf: (lessonId: string) => string[],
   limit = 3,
+  units = UNITS,
 ): FixUp[] {
   const completed = new Set(completedLessons);
   const byLessonId = new Map<string, FixUp>();
 
-  for (const unit of UNITS) {
+  for (const unit of units) {
     for (const lesson of unit.lessons) {
       if (!completed.has(lesson.id)) continue;
       const mastery = lessonMastery(lesson, evidence);
       if (!isWeak(mastery)) continue;
 
       const shakyFoundation = prereqsOf(lesson.id)
-        .map(findLesson)
+        .map(id => findLesson(id, units))
         .find(found => found && (!completed.has(found.lesson.id) || isWeak(lessonMastery(found.lesson, evidence))));
 
       const fixUp: FixUp = shakyFoundation

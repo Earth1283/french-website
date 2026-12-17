@@ -1,3 +1,4 @@
+import { CEFR_LEVELS, type CefrLevel } from '../types';
 import type { CEFRBand, LearnerGoal, LearnerProfile, Lesson, LessonMeta, TestResult, Unit } from '../types';
 import { UNITS } from '../data/units';
 import { LESSON_META } from '../data/lessonMeta';
@@ -18,6 +19,7 @@ export interface PathStep {
 }
 
 export interface LearningPath {
+  units: Unit[];
   steps: PathStep[];
   testedOutUnitIds: string[];
   /** Lessons left out until after the learner's target date. */
@@ -36,6 +38,20 @@ export interface PathInput {
 }
 
 const CEFR_RANK: Record<CEFRBand, number> = { 'pre-a1': 0, a1: 1, a2: 2, b1: 3, b2: 4 };
+
+// Pre-A1 is rank zero, so the current level's zero-based index is one band below it.
+export function learnUnits(current?: CefrLevel, catalog = UNITS, meta = LESSON_META): Unit[] {
+  if (!current || current === 'A1') return catalog;
+  const minimum = CEFR_LEVELS.indexOf(current);
+  return catalog.flatMap(unit => {
+    const lessons = unit.lessons.filter(lesson =>
+      CEFR_RANK[meta[lesson.id]?.cefr ?? getUnitCEFR(unit)] >= minimum
+    );
+    if (!lessons.length) return [];
+    return lessons.length === unit.lessons.length ? [unit] : [{ ...unit, lessons }];
+  });
+}
+
 const SURVIVAL_WINDOW_DAYS = 21;
 const FOCUS_WINDOW_DAYS = 60;
 
@@ -86,9 +102,10 @@ export function buildPath({
   unit12Unlocked,
   latestTest,
   today,
-  units = UNITS,
+  units: catalog = UNITS,
   meta = LESSON_META,
 }: PathInput): LearningPath {
+  const units = learnUnits(profile?.currentCefr, catalog, meta);
   const completed = new Set(completedLessons);
   const goals = profile?.goals ?? [];
   const personalized = goals.length > 0;
@@ -168,6 +185,7 @@ export function buildPath({
   }
 
   return {
+    units,
     steps,
     testedOutUnitIds,
     deferredLessonCount: pending.size - included.size,
