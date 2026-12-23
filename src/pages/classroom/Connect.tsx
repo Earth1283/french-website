@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { ExternalLink, ServerCog, ShieldCheck, ArrowRight } from 'lucide-react';
 import { useClassroomStore } from '../../stores/classroomStore';
 import { classroomApi, ClassroomApiError } from '../../services/classroom';
@@ -10,11 +10,55 @@ export function Connect() {
   const { backendUrl, certTrusted, recentBackendUrls, setConnection, markCertTrusted, forgetBackend } =
     useClassroomStore();
 
-  const params=new URLSearchParams(location.hash.split('?')[1])
-  const invite=params.get('server')
+  const params = new URLSearchParams(useLocation().search);
+  const invite = params.get('server');
+  const joinCode = params.get('code');
   const [urlDraft, setUrlDraft] = useState(invite || backendUrl || '');
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const origin = window.location.origin;
+    if ('__TAURI_INTERNALS__' in window || (invite && invite !== origin) || (backendUrl && backendUrl !== origin)) {
+      return;
+    }
+
+    const controller = new AbortController();
+
+    function openClasses() {
+      // The user may have selected a different server while the health check was in flight.
+      const current = useClassroomStore.getState();
+      if (controller.signal.aborted || (current.backendUrl && current.backendUrl !== origin)) return;
+
+      if (!current.backendUrl) setConnection(origin);
+      if (!current.certTrusted) markCertTrusted();
+      if (invite === origin && joinCode) sessionStorage.setItem('join:' + origin, joinCode);
+      navigate('/classes', { replace: true });
+    }
+
+    if (backendUrl === origin && certTrusted) {
+      openClasses();
+      return;
+    }
+
+    async function findClassroom() {
+      try {
+        const response = await fetch('/api/health', {
+          cache: 'no-store',
+          redirect: 'error',
+          signal: controller.signal,
+        });
+        if (!response.ok) return;
+        const health = await response.json();
+        if (health?.ok === true && health.name === 'French Classroom Server') openClasses();
+      } catch {
+        // The standalone site can still connect to a classroom server manually.
+      }
+    }
+
+    void findClassroom();
+    return () => controller.abort();
+  }, [backendUrl, certTrusted, invite, joinCode, markCertTrusted, navigate, setConnection]);
 
   function connect(url: string) {
     if (!url.trim()) return;
@@ -22,8 +66,8 @@ export function Connect() {
       const parsed=new URL(url)
       if(parsed.protocol!=='https:'||parsed.username||parsed.password||parsed.search||parsed.hash)throw Error()
     } catch {setError('Enter an HTTPS classroom server address.');return}
-    if(invite===url && params.has('code')){
-      sessionStorage.setItem('join:'+url.replace(/\/+$/,''),params.get('code')!)
+    if(invite===url && joinCode !== null){
+      sessionStorage.setItem('join:'+url.replace(/\/+$/,''),joinCode)
       if(backendUrl===url && certTrusted){navigate('/classes');return}
     }
     setConnection(url);

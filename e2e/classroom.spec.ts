@@ -3,6 +3,19 @@ import { expect, test } from '@playwright/test';
 const BACKEND_URL = 'https://localhost:8443';
 const run = Date.now();
 
+test('a same-origin invitation connects automatically and keeps the join code', async ({ page, baseURL }) => {
+  const origin = new URL(baseURL!).origin;
+  const code = 'GEZ6-4F4T';
+  await page.route(`${origin}/api/health`, route =>
+    route.fulfill({ json: { ok: true, name: 'French Classroom Server' } }),
+  );
+
+  await page.goto('/#/classes/connect?' + new URLSearchParams({ server: origin, code }));
+  await expect(page).toHaveURL(/#\/classes\/auth$/);
+  await expect(page.getByRole('button', { name: 'Sign Up' })).toBeVisible();
+  expect(await page.evaluate(url => sessionStorage.getItem('join:' + url), origin)).toBe(code);
+});
+
 test('teacher creates a class, student joins and completes an assignment', async ({ page, context, baseURL }) => {
   const teacherUsername = `teacher-${run}`;
   const studentUsername = `student-${run}`;

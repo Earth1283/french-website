@@ -10,7 +10,52 @@ No Docker, no external database — just Node.js 22 and a SQLite file.
 finish, aimed at teachers rather than developers. This README is the
 technical reference — configuration, certificates, and troubleshooting.
 
-## Quick start
+## Serve the website and API together
+
+Run these commands from the repository root with Node.js 22.12 or newer in the
+Node 22 line.
+
+```bash
+npm ci
+npm ci --prefix server
+npm run build:self-hosted
+npm start
+```
+
+Open the printed HTTPS URL, which defaults to `https://localhost:8443` on
+the host. The same process serves the website at `/` and the classroom API at
+`/api`. When users open **Classes**, the site detects the API at the website's
+address and goes straight to classroom sign-in. Share the website URL or a
+classroom invitation link with students.
+
+The root start command reads `server/.env` and uses the existing classroom
+database. To customize the port or certificate, copy `server/.env.example` to
+`server/.env` and edit it. For the systemd example below, append `--serve-site`
+to `ExecStart` after building from the repository root.
+
+### Cloudflare orange-cloud proxy
+
+1. Point an orange-cloud **Proxied** DNS record such as
+   `classroom.example.com` at your server.
+2. Set `TLS_CERT_PATH` and `TLS_KEY_PATH` in `server/.env` to an origin
+   certificate and key for that hostname. Cloudflare accepts either a
+   Cloudflare Origin CA certificate or a publicly trusted certificate.
+   Enable **Full (strict)** and redirect browser visits to HTTPS.
+   [Cloudflare Origin CA](https://developers.cloudflare.com/ssl/origin-configuration/origin-ca/),
+   [Full (strict) requirements](https://developers.cloudflare.com/ssl/origin-configuration/ssl-modes/full-strict/).
+3. To use `https://classroom.example.com` while Node listens on `8443`,
+   create a Cloudflare Origin Rule matching `http.host eq "classroom.example.com"`
+   with **Destination Port → Rewrite to** set to `8443`. Allow Cloudflare to reach
+   the origin on that port. Cloudflare also proxies HTTPS requests that include
+   `:8443` in the public URL.
+   [Destination port override](https://developers.cloudflare.com/rules/origin-rules/examples/change-port/),
+   [Supported network ports](https://developers.cloudflare.com/fundamentals/reference/network-ports/).
+4. Keep `/api/*` out of any custom cache rules that override the origin's
+   `Cache-Control: no-store` header. Open `https://classroom.example.com/api/health`
+   and check for a JSON response with `"ok": true`, then open
+   `https://classroom.example.com/#/classes` to reach sign-in.
+
+## Quick start for the standalone API
 
 ```bash
 git clone <this repo>   # or git pull if you already have it

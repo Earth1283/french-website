@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "vite --host",
     "build": "tsc -b && vite build",
+    "build:self-hosted": "SITE_BASE_PATH=/ npm run build && npm --prefix server run build",
+    "start": "npm --prefix server start -- --serve-site",
     "preview": "vite preview",
     "test": "vitest run",
     "e2e": "playwright test",

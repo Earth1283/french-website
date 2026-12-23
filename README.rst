@@ -97,6 +97,21 @@ technical reference.
 Deployment
 ==========
 
+To self-host the website and classroom API on one HTTPS port, run these
+commands from the repository root.
+
+.. code-block:: bash
+
+    npm ci
+    npm ci --prefix server
+    npm run build:self-hosted
+    npm start
+
+Open the server's printed URL and choose **Classes**. The site connects to the
+classroom API on the same domain and port automatically. See the
+`self-hosting guide <server/README.md#serve-the-website-and-api-together>`_
+for custom domains and Cloudflare's orange-cloud proxy.
+
 GitHub Actions runs the checks and publishes the site to GitHub Pages on pushes to
 ``main``. For a local production build served at the root of a host, run
 ``npm run build`` and serve ``dist/``. Set ``SITE_BASE_PATH`` to the mount path
