@@ -296,7 +296,9 @@ it('keeps scheduled tasks private and previews free of attempts', async () => {
 });
 
 describe('class textbooks', () => {
-  it('shares byte ranges only with class members and revokes access on removal', async () => {
+  it('stores files on disk with DB pointers, supports chunked reading uploads, signed downloads, and homework assignment', async () => {
+    const { existsSync } = await import('node:fs');
+    const { join } = await import('node:path');
     const { teacher, student, cls } = await setup();
     const other = await registerTeacher('outside@example.com');
     const outsider = await registerStudent('outside-student@example.com');
@@ -307,20 +309,92 @@ describe('class textbooks', () => {
     await upload(other, pdf).expect(404);
     await upload(teacher, Buffer.from('invalid')).expect(400);
     const { body: { id } } = await upload(teacher, pdf).expect(201);
+
+    const textbookCols = (db.pragma('table_info(textbooks)') as Array<{ name: string }>).map(c => c.name);
+    expect(textbookCols).toContain('file_path');
+    expect(textbookCols).toContain('byte_size');
+    expect(textbookCols).toContain('kind');
+    expect(textbookCols).not.toContain('data');
+    const audioCols = (db.pragma('table_info(content_audio)') as Array<{ name: string }>).map(c => c.name);
+    expect(audioCols).toContain('file_path');
+    expect(audioCols).toContain('byte_size');
+    expect(audioCols).not.toContain('bytes');
+
+    const ptrRow = db.prepare('SELECT file_path, byte_size, kind FROM textbooks WHERE id = ?').get(id) as {
+      file_path: string; byte_size: number; kind: string;
+    };
+    expect(ptrRow).toEqual({ file_path: `textbooks/${id}.pdf`, byte_size: pdf.length, kind: 'textbook' });
+    const fullDiskPath = join(process.env.DATA_DIR!, ptrRow.file_path);
+    expect(existsSync(fullDiskPath)).toBe(true);
+
     const list = '/api/student/textbooks';
     const file = list + '/' + id + '/file';
     const get = (url: string, token = student.token) => request(app).get(url).set('Authorization', 'Bearer ' + token);
-    expect((await get(list)).body.books).toEqual([{ id, title: 'Paris', className: cls.name, classId: cls.id, size: pdf.length, format: 'pdf' }]);
+    expect((await get(list)).body.books).toEqual([
+      { id, title: 'Paris', className: cls.name, classId: cls.id, size: pdf.length, format: 'pdf', kind: 'textbook' },
+    ]);
     expect((await get(list, outsider.token)).body.books).toEqual([]);
     await get(file, outsider.token).expect(404);
     await get(file).set('Range', 'bytes=0-4').expect(206).expect('Content-Range', 'bytes 0-4/' + pdf.length).expect(pdf.subarray(0, 5));
     await get(file).set('Range', 'bytes=300-').expect(416);
+
+    const dlTokenRes = await request(app).post(list + '/' + id + '/download').set('Authorization', 'Bearer ' + student.token).expect(200);
+    await request(app).get(dlTokenRes.body.url).expect(200).expect('Content-Disposition', /attachment/).expect(pdf);
+
+    // Chunked upload as a 'reading'
+    const chunkPdf = Buffer.from('%PDF-1.5\nchunked-reading-content');
+    const initRes = await request(app).post(path + '/uploads').set('Authorization', 'Bearer ' + teacher)
+      .send({ size: chunkPdf.length }).expect(201);
+    const uploadUrl = `${path}/uploads/${initRes.body.uploadId}`;
+    await request(app).put(uploadUrl + '?offset=0').set('Authorization', 'Bearer ' + teacher)
+      .type('application/octet-stream').send(chunkPdf.subarray(0, 10)).expect(200, { offset: 10 });
+    await request(app).put(uploadUrl + '?offset=10').set('Authorization', 'Bearer ' + teacher)
+      .type('application/octet-stream').send(chunkPdf.subarray(10)).expect(200, { offset: chunkPdf.length });
+    const doneRes = await request(app).post(uploadUrl + '/complete').set('Authorization', 'Bearer ' + teacher)
+      .send({ title: 'Article Lyon', format: 'pdf', kind: 'reading', size: chunkPdf.length }).expect(201);
+    expect(doneRes.body.kind).toBe('reading');
+
+    // Toggle reading -> textbook -> reading
+    const patched = await request(app).patch(path + '/' + doneRes.body.id).set('Authorization', 'Bearer ' + teacher)
+      .send({ kind: 'textbook' }).expect(200);
+    expect(patched.body.book.kind).toBe('textbook');
+    await request(app).patch(path + '/' + doneRes.body.id).set('Authorization', 'Bearer ' + teacher)
+      .send({ kind: 'reading' }).expect(200);
+
+    // Assign document-backed reading as homework
+    const readingContent = await request(app).post('/api/teacher/content').set('Authorization', 'Bearer ' + teacher)
+      .send({
+        title: 'Read Lyon article',
+        body: {
+          kind: 'reading',
+          pages: [],
+          document: { textbookId: doneRes.body.id, startPage: 1, endPage: 2 },
+          questions: [],
+          xpReward: 15,
+          gradable: true,
+        },
+      }).expect(201);
+    const readingAssignment = await request(app).post(`/api/teacher/classes/${cls.id}/assignments`)
+      .set('Authorization', 'Bearer ' + teacher)
+      .send({ contentId: readingContent.body.content.id }).expect(201);
+    const attempt = await request(app).post(`/api/student/assignments/${readingAssignment.body.assignment.id}/attempts`)
+      .set('Authorization', 'Bearer ' + student.token)
+      .send({ responses: [] }).expect(201);
+    expect(attempt.body.attempt.score).toBe(100);
+    expect(attempt.body.attempt.xp_earned).toBe(15);
+
+    // Enrollment + revocation checks (including signed download link)
     await request(app).post('/api/student/enroll').set('Authorization', 'Bearer ' + outsider.token).send({ joinCode: cls.join_code }).expect(201);
+    const outDl = await request(app).post(list + '/' + id + '/download').set('Authorization', 'Bearer ' + outsider.token).expect(200);
     await get(file, outsider.token).expect(200).expect(pdf);
     await request(app).delete('/api/student/classes/' + cls.id).set('Authorization', 'Bearer ' + outsider.token).expect(204);
     await get(file, outsider.token).expect(404);
+    await request(app).get(outDl.body.url).expect(404);
+
+    // Deletion removes disk file too
     await request(app).delete(path + '/' + id).set('Authorization', 'Bearer ' + other).expect(404);
     await request(app).delete(path + '/' + id).set('Authorization', 'Bearer ' + teacher).expect(204);
     await get(file).expect(404);
+    expect(existsSync(fullDiskPath)).toBe(false);
   });
 });

@@ -100,7 +100,7 @@ function visibleAssignment(studentId: string, id: string) {
 
 studentRouter.get('/assignments/:assignmentId/audio', (req, res) => {
   const assignment = visibleAssignment(req.studentId!, req.params.assignmentId);
-  sendListeningAudio(res, assignment ? getContentAudio(assignment.content_id) : undefined);
+  sendListeningAudio(req, res, assignment ? getContentAudio(assignment.content_id) : undefined);
 });
 
 studentRouter.get('/assignments/:assignmentId', (req, res) => {

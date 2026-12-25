@@ -1,6 +1,6 @@
 import { printAccounts } from '../db/queries/studentSetup.js';
 import { printAccountsSchema } from '../lib/validation.js';
-import { textbooks } from './textbooks.js';
+import { canTeacherUseTextbook, textbooks } from './textbooks.js';
 import { randomBytes } from 'node:crypto';
 import type { Request, Response } from 'express';
 import { Router } from 'express';
@@ -735,6 +735,10 @@ teacherRouter.post('/content', parseContentUpload, async (req, res) => {
     return;
   }
   const { title, subtitle, body } = parsed.data;
+  if (body.kind === 'reading' && body.document && !canTeacherUseTextbook(req.teacherId!, body.document.textbookId)) {
+    res.status(404).json({ error: 'Reading document not found' });
+    return;
+  }
   const audioConfig = body.kind === 'listening' ? body.audio : undefined;
   if (!!audioConfig !== !!upload.audio) {
     res.status(400).json({ error: 'Include the audio file and its playback settings together.' });
@@ -756,7 +760,7 @@ teacherRouter.get('/content/:contentId', (req, res) => {
 
 teacherRouter.get('/content/:contentId/audio', (req, res) => {
   const content = accessibleContent(req, req.params.contentId);
-  sendListeningAudio(res, content?.kind === 'listening' ? getContentAudio(content.id) : undefined);
+  sendListeningAudio(req, res, content?.kind === 'listening' ? getContentAudio(content.id) : undefined);
 });
 
 teacherRouter.put('/content/:contentId', parseContentUpload, async (req, res) => {
@@ -773,6 +777,10 @@ teacherRouter.put('/content/:contentId', parseContentUpload, async (req, res) =>
     return;
   }
   const { body } = parsed.data;
+  if (body?.kind === 'reading' && body.document && !canTeacherUseTextbook(req.teacherId!, body.document.textbookId)) {
+    res.status(404).json({ error: 'Reading document not found' });
+    return;
+  }
   const audioConfig = body?.kind === 'listening' ? body.audio : undefined;
   const previous = audioConfig && content.kind === 'listening' ? hydrateContentBody(content) : undefined;
   const savedName = previous?.kind === 'listening' ? previous.audio?.name : undefined;
@@ -907,7 +915,7 @@ teacherRouter.get('/assignments/:id/audio', (req, res) => {
   const assignment = getAssignmentById(req.params.id);
   const audio = assignment && accessibleClass(req, assignment.class_id)
     ? getContentAudio(assignment.content_id) : undefined;
-  sendListeningAudio(res, audio);
+  sendListeningAudio(req, res, audio);
 });
 
 teacherRouter.get('/assignments/:id/preview', (req, res) => {

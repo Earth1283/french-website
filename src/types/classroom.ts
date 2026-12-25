@@ -29,10 +29,18 @@ export interface ReadingQuestion extends Exercise {
   page?: number;
 }
 
+export interface ReadingDocumentRef {
+  textbookId: string;
+  startPage?: number;
+  endPage?: number;
+}
+
 export interface ClassroomReadingBody {
   kind: 'reading';
   /** Raw markdown per page — first line "# Title" is the page title. */
   pages: string[];
+  /** Optional class PDF or EPUB attached instead of markdown pages. */
+  document?: ReadingDocumentRef;
   /** Comprehension questions answered after the last page. */
   questions: ReadingQuestion[];
   xpReward: number;

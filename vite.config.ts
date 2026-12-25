@@ -76,11 +76,18 @@ export default defineConfig(({ command, isPreview }) => {
     react(),
     tailwindcss(),
     viteStaticCopy({
-      targets: ['cmaps', 'standard_fonts', 'wasm', 'iccs'].map(directory => ({
-        src: `node_modules/pdfjs-dist/${directory}/*`,
-        dest: `pdf-resources/${directory}`,
-        rename: { stripBase: true },
-      })),
+      targets: [
+        ...['cmaps', 'standard_fonts', 'wasm', 'iccs'].map(directory => ({
+          src: `node_modules/pdfjs-dist/${directory}/*`,
+          dest: `pdf-resources/${directory}`,
+          rename: { stripBase: true as const },
+        })),
+        {
+          src: 'node_modules/pdfjs-dist/build/pdf.worker.min.mjs',
+          dest: 'pdf-resources',
+          rename: { stripBase: true as const },
+        },
+      ],
     }),
   ];
   if (!isTauri) {

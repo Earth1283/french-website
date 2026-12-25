@@ -1,15 +1,19 @@
 import { raw, type Request, type Response } from 'express';
+import { streamMediaFile } from './mediaFiles.js';
 
 const MAX_AUDIO_BYTES = 25 * 1024 * 1024;
 export const parseContentUpload = raw({ type: 'multipart/form-data', limit: '26mb', inflate: false });
 
 export interface StoredAudio {
   mime_type: string;
-  bytes: Buffer;
+  file_path: string;
+  byte_size: number;
 }
 
-interface UploadedAudio extends StoredAudio {
+export interface UploadedAudio {
   name: string;
+  mime_type: string;
+  bytes: Buffer;
 }
 
 function audioType(bytes: Buffer) {
@@ -48,13 +52,15 @@ export async function readContentUpload(req: Request): Promise<{ body: unknown; 
   return { body, audio: { name: file.name.trim().slice(0, 255) || 'Recording', bytes, mime_type } };
 }
 
-export function sendListeningAudio(res: Response, audio: StoredAudio | undefined) {
+export function sendListeningAudio(req: Request, res: Response, audio: StoredAudio | undefined) {
   if (!audio) {
     res.status(404).json({ error: 'Audio not found' });
     return;
   }
-  res.set('Cache-Control', 'private, no-store')
-    .set('X-Content-Type-Options', 'nosniff')
-    .type(audio.mime_type)
-    .send(audio.bytes);
+  streamMediaFile(req, res, {
+    filePath: audio.file_path,
+    byteSize: audio.byte_size,
+    contentType: audio.mime_type,
+    cacheControl: 'private, no-store',
+  });
 }

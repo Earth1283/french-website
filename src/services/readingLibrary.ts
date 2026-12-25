@@ -10,6 +10,9 @@ export interface ReadingFile {
 }
 
 export const MAX_READING_FILE_MB = 100;
+export const MAX_CLASS_DOCUMENT_MB = 200;
+export const SAMPLE_WORKBOOK_ID = 'sample-rencontres-lyon';
+export const SAMPLE_WORKBOOK_TITLE = 'Cahier de lecture: Rencontres à Lyon';
 
 let database: Promise<IDBDatabase> | undefined;
 
@@ -46,31 +49,48 @@ async function libraryTransaction<T>(
   });
 }
 
+const recentFiles = new Map<string, ReadingFile>();
+
 export async function listReadingFiles(): Promise<ReadingFile[]> {
   const files = await libraryTransaction('readonly', store => store.getAll());
   return files.sort((a, b) => b.opened - a.opened);
 }
 
 export function getReadingFile(id: string): Promise<ReadingFile | undefined> {
-  return libraryTransaction('readonly', store => store.get(id));
+  const cached = recentFiles.get(id);
+  if (cached) return Promise.resolve(cached);
+  return libraryTransaction('readonly', store => store.get(id)).then(entry => {
+    if (entry) recentFiles.set(id, entry);
+    return entry;
+  });
 }
 
-export function addReadingFile(file: File, format: ReadingFormat, title: string): Promise<ReadingFile> {
-  const id = Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('');
+export function addReadingFile(file: File, format: ReadingFormat, title: string, explicitId?: string): Promise<ReadingFile> {
+  const id = explicitId ?? Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('');
   const entry: ReadingFile = { id, file, format, title, position: 1, opened: Date.now() };
-  return libraryTransaction('readwrite', store => store.add(entry)).then(() => entry);
+  return libraryTransaction('readwrite', store => explicitId ? store.put(entry) : store.add(entry)).then(() => {
+    recentFiles.set(id, entry);
+    return entry;
+  });
 }
 
 export function removeReadingFile(id: string) {
+  recentFiles.delete(id);
   return libraryTransaction('readwrite', store => store.delete(id));
 }
 
 export function saveReadingPosition(id: string, position: number) {
+  const cached = recentFiles.get(id);
+  if (cached) recentFiles.set(id, { ...cached, position, opened: Date.now() });
   return libraryTransaction('readwrite', store => {
     const request = store.get(id);
     request.onsuccess = () => {
       const entry: ReadingFile | undefined = request.result;
-      if (entry) store.put({ ...entry, position, opened: Date.now() });
+      if (entry) {
+        const updated = { ...entry, position, opened: Date.now() };
+        recentFiles.set(id, updated);
+        store.put(updated);
+      }
     };
     return request;
   });

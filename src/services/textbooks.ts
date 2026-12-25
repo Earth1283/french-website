@@ -1,12 +1,15 @@
 import { classroomApi } from './classroom';
 import type { ReadingFile, ReadingFormat } from './readingLibrary';
 
+export type TextbookKind = 'textbook' | 'reading';
+
 export interface Textbook {
   id: string;
   title: string;
   classId: string;
   className: string;
   format: ReadingFormat;
+  kind: TextbookKind;
   size: number;
 }
 
@@ -22,10 +25,16 @@ export async function listTextbooks(role: string) {
   return (await classroomApi.get<{ books: Textbook[] }>('/api/' + role + '/textbooks')).books;
 }
 
-export async function openTextbook(id: string, role: string, key: string, signal: AbortSignal): Promise<ReadingFile | RemotePdf> {
+export async function openTextbook(
+  id: string,
+  role: string,
+  key: string,
+  signal: AbortSignal,
+  defaultPage = 1,
+): Promise<ReadingFile | RemotePdf> {
   const book = (await listTextbooks(role)).find(item => item.id === id);
   if (!book || signal.aborted) throw new Error('Textbook unavailable');
-  let position = 1;
+  let position = defaultPage;
   try {
     const saved = Number(localStorage.getItem(key));
     if (Number.isSafeInteger(saved) && saved > 0) position = saved;

@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { db, prepare } from '../connection.js';
 import { readReadingPages, removeReadingPages, writeReadingPages } from '../../lib/contentFiles.js';
-import type { StoredAudio } from '../../lib/listeningAudio.js';
+import type { StoredAudio, UploadedAudio } from '../../lib/listeningAudio.js';
+import { copyAudioFile, removeMediaFile, writeAudioFile } from '../../lib/mediaFiles.js';
 import type { ContentBody } from '../../lib/validation.js';
 
 export interface ContentRow {
@@ -17,8 +18,8 @@ export interface ContentRow {
 }
 
 // Reading content's page text is never written into body_json — only a
-// small manifest (page count, xp, gradability, comprehension questions) is. The pages themselves
-// live as files on disk (see contentFiles.ts) and are read back in by
+// small manifest (page count, xp, gradability, optional document ref, comprehension questions) is.
+// The pages themselves live as files on disk (see contentFiles.ts) and are read back in by
 // hydrateContentBody. Other content kinds store their full body as-is.
 function bodyToStoredJson(body: ContentBody): string {
   if (body.kind === 'reading') {
@@ -27,36 +28,54 @@ function bodyToStoredJson(body: ContentBody): string {
       xpReward: body.xpReward,
       gradable: body.gradable,
       pageCount: body.pages.length,
+      ...(body.document ? { document: body.document } : {}),
       questions: body.questions,
     });
   }
   return JSON.stringify(body);
 }
 
-// The row and the page files change together: the file swap is the last step
-// inside the transaction, so if it throws the row is rolled back with it.
+// The row, page files, and audio file pointer change together.
 export function createContent(
   teacherId: string,
   title: string,
   subtitle: string,
   body: ContentBody,
-  audio?: StoredAudio,
+  audio?: UploadedAudio | StoredAudio,
 ): ContentRow {
   const id = randomUUID();
-  db.transaction(() => {
-    prepare(
-      'INSERT INTO content_items (id, teacher_id, kind, title, subtitle, body_json) VALUES (?, ?, ?, ?, ?, ?)'
-    ).run(id, teacherId, body.kind, title, subtitle, bodyToStoredJson(body));
-    if (body.kind === 'reading') writeReadingPages(id, body.pages);
-    if (audio) putContentAudio(id, audio);
-  })();
+  let newAudio: { filePath: string; byteSize: number; mimeType: string } | undefined;
+  if (audio) {
+    if ('bytes' in audio) {
+      const written = writeAudioFile(audio.bytes, audio.mime_type);
+      newAudio = { ...written, mimeType: audio.mime_type };
+    } else {
+      const copied = copyAudioFile(audio.file_path, audio.mime_type);
+      newAudio = { ...copied, mimeType: audio.mime_type };
+    }
+  }
+  try {
+    db.transaction(() => {
+      prepare(
+        'INSERT INTO content_items (id, teacher_id, kind, title, subtitle, body_json) VALUES (?, ?, ?, ?, ?, ?)'
+      ).run(id, teacherId, body.kind, title, subtitle, bodyToStoredJson(body));
+      if (body.kind === 'reading' && body.pages.length > 0) writeReadingPages(id, body.pages);
+      if (newAudio) {
+        prepare(
+          `INSERT INTO content_audio (content_id, mime_type, file_path, byte_size) VALUES (?, ?, ?, ?)
+           ON CONFLICT(content_id) DO UPDATE SET mime_type = excluded.mime_type, file_path = excluded.file_path, byte_size = excluded.byte_size`
+        ).run(id, newAudio.mimeType, newAudio.filePath, newAudio.byteSize);
+      }
+    })();
+  } catch (err) {
+    if (newAudio) removeMediaFile(newAudio.filePath);
+    throw err;
+  }
   return getContentById(id)!;
 }
 
 // Reconstructs the full content body a client needs to render/edit,
-// reading reading-kind page text off disk. Use this instead of
-// JSON.parse(row.body_json) anywhere the actual body (not just metadata) is
-// needed — the raw row's body_json only has a manifest for reading content.
+// reading reading-kind page text off disk.
 export function hydrateContentBody(row: ContentRow): ContentBody {
   const parsed = JSON.parse(row.body_json) as ContentBody;
   if (parsed.kind === 'reading') {
@@ -65,10 +84,6 @@ export function hydrateContentBody(row: ContentRow): ContentBody {
   return parsed;
 }
 
-// Excludes soft-deleted content — this is the "content library" listing.
-// Includes content created by the teacher OR assigned to a class they co-teach.
-// Historical assignments/results still resolve deleted content via
-// getContentById directly, so deleting content never breaks past attempts.
 export function listContentByTeacher(teacherId: string): ContentRow[] {
   return prepare(
     `SELECT DISTINCT ci.*
@@ -102,46 +117,57 @@ export function getContentById(id: string): ContentRow | undefined {
 export function updateContent(
   id: string,
   fields: { title?: string; subtitle?: string; body?: ContentBody },
-  audio?: StoredAudio,
+  audio?: UploadedAudio,
 ): ContentRow | undefined {
-  db.transaction(() => {
-    if (fields.title !== undefined) {
-      prepare('UPDATE content_items SET title = ? WHERE id = ?').run(fields.title, id);
-    }
-    if (fields.subtitle !== undefined) {
-      prepare('UPDATE content_items SET subtitle = ? WHERE id = ?').run(fields.subtitle, id);
-    }
-    prepare("UPDATE content_items SET updated_at = datetime('now') WHERE id = ?").run(id);
-    if (fields.body !== undefined) {
-      prepare('UPDATE content_items SET kind = ?, body_json = ? WHERE id = ?').run(
-        fields.body.kind,
-        bodyToStoredJson(fields.body),
-        id
-      );
-      if (audio) putContentAudio(id, audio);
-      else if (fields.body.kind !== 'listening' || !fields.body.audio) {
-        prepare('DELETE FROM content_audio WHERE content_id = ?').run(id);
+  const previousAudio = prepare('SELECT file_path FROM content_audio WHERE content_id = ?').get(id) as { file_path: string } | undefined;
+  let writtenAudio: { filePath: string; byteSize: number; mimeType: string } | undefined;
+  if (audio) {
+    writtenAudio = { ...writeAudioFile(audio.bytes, audio.mime_type), mimeType: audio.mime_type };
+  }
+  const removingAudio = !audio && fields.body !== undefined && (fields.body.kind !== 'listening' || !fields.body.audio);
+
+  try {
+    db.transaction(() => {
+      if (fields.title !== undefined) {
+        prepare('UPDATE content_items SET title = ? WHERE id = ?').run(fields.title, id);
       }
-      if (fields.body.kind === 'reading') writeReadingPages(id, fields.body.pages);
-      else removeReadingPages(id);
-    }
-  })();
+      if (fields.subtitle !== undefined) {
+        prepare('UPDATE content_items SET subtitle = ? WHERE id = ?').run(fields.subtitle, id);
+      }
+      prepare("UPDATE content_items SET updated_at = datetime('now') WHERE id = ?").run(id);
+      if (fields.body !== undefined) {
+        prepare('UPDATE content_items SET kind = ?, body_json = ? WHERE id = ?').run(
+          fields.body.kind,
+          bodyToStoredJson(fields.body),
+          id
+        );
+        if (writtenAudio) {
+          prepare(
+            `INSERT INTO content_audio (content_id, mime_type, file_path, byte_size) VALUES (?, ?, ?, ?)
+             ON CONFLICT(content_id) DO UPDATE SET mime_type = excluded.mime_type, file_path = excluded.file_path, byte_size = excluded.byte_size`
+          ).run(id, writtenAudio.mimeType, writtenAudio.filePath, writtenAudio.byteSize);
+        } else if (removingAudio) {
+          prepare('DELETE FROM content_audio WHERE content_id = ?').run(id);
+        }
+        if (fields.body.kind === 'reading' && fields.body.pages.length > 0) writeReadingPages(id, fields.body.pages);
+        else removeReadingPages(id);
+      }
+    })();
+  } catch (err) {
+    if (writtenAudio) removeMediaFile(writtenAudio.filePath);
+    throw err;
+  }
+
+  if ((writtenAudio || removingAudio) && previousAudio?.file_path) {
+    removeMediaFile(previousAudio.file_path);
+  }
   return getContentById(id);
 }
 
 export function getContentAudio(id: string): StoredAudio | undefined {
-  return prepare('SELECT mime_type, bytes FROM content_audio WHERE content_id = ?').get(id) as StoredAudio | undefined;
+  return prepare('SELECT mime_type, file_path, byte_size FROM content_audio WHERE content_id = ?').get(id) as StoredAudio | undefined;
 }
 
-function putContentAudio(id: string, audio: StoredAudio) {
-  prepare(`INSERT INTO content_audio (content_id, mime_type, bytes) VALUES (?, ?, ?)
-    ON CONFLICT(content_id) DO UPDATE SET mime_type = excluded.mime_type, bytes = excluded.bytes`)
-    .run(id, audio.mime_type, audio.bytes);
-}
-
-// Soft delete — content that's already been assigned may have attempt
-// history depending on it (via ON DELETE CASCADE from assignments), so a
-// hard delete would silently destroy students' completed work.
 export function deleteContent(id: string): void {
   prepare("UPDATE content_items SET deleted_at = datetime('now') WHERE id = ?").run(id);
 }

@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { ChevronLeft, Plus, Trash2, Save, Eye, Pencil, Library, BookmarkPlus } from 'lucide-react';
+import { ChevronLeft, Plus, Trash2, Save, Eye, Pencil, Library, BookmarkPlus, Upload } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { classroomApi, ClassroomApiError } from '../../services/classroom';
+import { MAX_CLASS_DOCUMENT_MB } from '../../services/readingLibrary';
+import { listTextbooks, type Textbook } from '../../services/textbooks';
 import { Button } from '../../components/ui/Button';
 import { Modal } from '../../components/ui/Modal';
 import { BankQuestionList } from '../../components/classroom/BankQuestionList';
@@ -18,7 +20,7 @@ import {
 import { WritingEditor, blankWritingDraft, writingBodyFromDraft, writingDraftFromBody } from '../../components/classroom/WritingEditor';
 import { parseMarkdownPage } from '../../utils/markdownPage';
 import type { ExerciseType } from '../../types';
-import type { BankQuestion, ClassroomContent, ClassroomContentBody, ClassroomContentKind } from '../../types/classroom';
+import type { BankQuestion, ClassInfo, ClassroomContent, ClassroomContentBody, ClassroomContentKind } from '../../types/classroom';
 
 interface VocabRow {
   french: string;
@@ -71,6 +73,7 @@ export function ContentEditor() {
   const navState = (useLocation().state as {
     bankQuestions?: BankQuestion[];
     kind?: ContentKind;
+    textbook?: Textbook;
     from?: string;
     fromLabel?: string;
   } | null) ?? null;
@@ -79,8 +82,8 @@ export function ContentEditor() {
   const backLabel = navState?.fromLabel ?? 'Content Library';
   const isEditing = !!contentId;
 
-  const [kind, setKind] = useState<ContentKind>(fromBank?.kind ?? 'lesson');
-  const [title, setTitle] = useState('');
+  const [kind, setKind] = useState<ContentKind>(navState?.textbook ? 'reading' : (fromBank?.kind ?? 'lesson'));
+  const [title, setTitle] = useState(navState?.textbook?.title ?? '');
   const [subtitle, setSubtitle] = useState('');
   const [xpReward, setXpReward] = useState(10);
   const [vocab, setVocab] = useState<VocabRow[]>([blankVocab()]);
@@ -95,6 +98,15 @@ export function ContentEditor() {
   const [bankSelected, setBankSelected] = useState<Set<string>>(new Set());
   const [bankNotice, setBankNotice] = useState<string | null>(null);
   const [pages, setPages] = useState<string[]>([blankPage()]);
+  const [readingSource, setReadingSource] = useState<'pages' | 'document'>(navState?.textbook ? 'document' : 'pages');
+  const [selectedDocId, setSelectedDocId] = useState(navState?.textbook?.id ?? '');
+  const [startPage, setStartPage] = useState('');
+  const [endPage, setEndPage] = useState('');
+  const [classDocs, setClassDocs] = useState<Textbook[]>([]);
+  const [teacherClasses, setTeacherClasses] = useState<ClassInfo[]>([]);
+  const [uploadClassId, setUploadClassId] = useState(navState?.textbook?.classId ?? '');
+  const [uploadingDoc, setUploadingDoc] = useState(false);
+  const [uploadDocProgress, setUploadDocProgress] = useState<number | null>(null);
   const [gradable, setGradable] = useState(true);
   const [listening, setListening] = useState(blankListeningDraft);
   const [writing, setWriting] = useState(blankWritingDraft);
@@ -125,6 +137,14 @@ export function ContentEditor() {
           }))
         );
       } else if (body.kind === 'reading') {
+        if (body.document) {
+          setReadingSource('document');
+          setSelectedDocId(body.document.textbookId);
+          setStartPage(body.document.startPage ? String(body.document.startPage) : '');
+          setEndPage(body.document.endPage ? String(body.document.endPage) : '');
+        } else {
+          setReadingSource('pages');
+        }
         setPages(body.pages.length ? body.pages : [blankPage()]);
         setGradable(body.gradable);
         setExercises(
@@ -158,6 +178,57 @@ export function ContentEditor() {
       setLoaded(true);
     });
   }, [contentId]);
+
+  useEffect(() => {
+    if (kind !== 'reading') return;
+    let active = true;
+    Promise.all([
+      listTextbooks('teacher'),
+      classroomApi.get<{ classes: ClassInfo[] }>('/api/teacher/classes'),
+    ]).then(([books, classesRes]) => {
+      if (!active) return;
+      setClassDocs(books);
+      const activeClasses = classesRes.classes.filter(c => !c.archived_at);
+      setTeacherClasses(activeClasses);
+      if (activeClasses.length === 1 && !uploadClassId) setUploadClassId(activeClasses[0].id);
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [kind, uploadClassId]);
+
+  async function uploadReadingFile(file: File) {
+    if (!uploadClassId) {
+      setError('Choose a class before uploading a PDF or EPUB.');
+      return;
+    }
+    const format = file.name.split('.').pop()?.toLowerCase();
+    if (format !== 'pdf' && format !== 'epub') {
+      setError('Choose a PDF or EPUB file.');
+      return;
+    }
+    if (file.size > MAX_CLASS_DOCUMENT_MB * 1024 * 1024) {
+      setError(`Choose a file up to ${MAX_CLASS_DOCUMENT_MB} MB.`);
+      return;
+    }
+    setUploadingDoc(true);
+    setUploadDocProgress(0);
+    setError(null);
+    try {
+      const docTitle = (file.name.replace(/\.[^.]+$/, '').trim() || file.name).slice(0, 200);
+      const uploaded = await classroomApi.uploadTextbook(uploadClassId, file, docTitle, format, 'reading', fraction => {
+        setUploadDocProgress(Math.round(fraction * 100));
+      });
+      const books = await listTextbooks('teacher');
+      setClassDocs(books);
+      setSelectedDocId(uploaded.id);
+      setReadingSource('document');
+      if (!title.trim()) setTitle(docTitle);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not upload this file.');
+    } finally {
+      setUploadingDoc(false);
+      setUploadDocProgress(null);
+    }
+  }
 
   function toExercise(row: ExerciseRow) {
     return {
@@ -222,19 +293,53 @@ export function ContentEditor() {
       }
       body = built;
     } else if (kind === 'reading') {
-      const cleanPages = pages.map((p) => p.trim()).filter(Boolean);
-      if (!title.trim() || cleanPages.length === 0) {
-        setError('A title and at least one non-empty page are required.');
+      if (!title.trim()) {
+        setError('A title is required.');
         setSaving(false);
         return;
       }
-      body = {
-        kind: 'reading',
-        pages: cleanPages,
-        questions: exercises.filter((e) => e.prompt.trim() && e.answer.trim()).map(toExercise),
-        xpReward,
-        gradable,
-      };
+      if (readingSource === 'document') {
+        if (!selectedDocId) {
+          setError('Choose or upload a class PDF or EPUB.');
+          setSaving(false);
+          return;
+        }
+        const startNum = startPage.trim() ? Number(startPage) : undefined;
+        const endNum = endPage.trim() ? Number(endPage) : undefined;
+        if ((startNum !== undefined && (!Number.isInteger(startNum) || startNum < 1))
+          || (endNum !== undefined && (!Number.isInteger(endNum) || endNum < 1))
+          || (startNum !== undefined && endNum !== undefined && endNum < startNum)) {
+          setError('Enter a valid page range.');
+          setSaving(false);
+          return;
+        }
+        body = {
+          kind: 'reading',
+          pages: [],
+          document: {
+            textbookId: selectedDocId,
+            ...(startNum !== undefined ? { startPage: startNum } : {}),
+            ...(endNum !== undefined ? { endPage: endNum } : {}),
+          },
+          questions: exercises.filter((e) => e.prompt.trim() && e.answer.trim()).map(toExercise),
+          xpReward,
+          gradable,
+        };
+      } else {
+        const cleanPages = pages.map((p) => p.trim()).filter(Boolean);
+        if (cleanPages.length === 0) {
+          setError('At least one non-empty page is required.');
+          setSaving(false);
+          return;
+        }
+        body = {
+          kind: 'reading',
+          pages: cleanPages,
+          questions: exercises.filter((e) => e.prompt.trim() && e.answer.trim()).map(toExercise),
+          xpReward,
+          gradable,
+        };
+      }
     } else {
       const cleanExercises = exercises.filter((e) => e.prompt.trim() && e.answer.trim()).map(toExercise);
       if (!title.trim() || cleanExercises.length === 0) {
@@ -338,7 +443,7 @@ export function ContentEditor() {
                   <input
                     type="number"
                     min={1}
-                    max={pages.length}
+                    max={readingSource === 'document' ? 5000 : pages.length}
                     value={ex.page}
                     onChange={(e) => setExercises((rows) => rows.map((r, j) => (j === i ? { ...r, page: e.target.value } : r)))}
                     placeholder="optional"
@@ -477,59 +582,161 @@ export function ContentEditor() {
       {(kind === 'lesson' || kind === 'quiz') && exercisesSection}
 
       {kind === 'reading' && (
-        <section>
-          <div className="flex items-center justify-between mb-1">
-            <div className="section-label !mb-0">Pages</div>
+        <section className="space-y-4">
+          <div className="seg-control" role="group" aria-label="Reading source">
             <button
-              onClick={() => setPreviewOn((p) => !p)}
-              className="text-xs font-medium flex items-center gap-1 cursor-pointer mr-1"
-              style={{ background: 'transparent', border: 'none', color: 'var(--accent)' }}
+              type="button"
+              className="seg-item text-[0.82rem]"
+              aria-pressed={readingSource === 'pages'}
+              style={readingSource === 'pages' ? { backgroundColor: 'var(--bg-card)', boxShadow: 'var(--shadow-1)' } : undefined}
+              onClick={() => setReadingSource('pages')}
             >
-              {previewOn ? <><Pencil size={12} /> Edit</> : <><Eye size={12} /> Preview</>}
+              Write pages
+            </button>
+            <button
+              type="button"
+              className="seg-item text-[0.82rem]"
+              aria-pressed={readingSource === 'document'}
+              style={readingSource === 'document' ? { backgroundColor: 'var(--bg-card)', boxShadow: 'var(--shadow-1)' } : undefined}
+              onClick={() => setReadingSource('document')}
+            >
+              Class PDF or EPUB
             </button>
           </div>
-          <div className="mb-3">
-            <MarkdownFormattingGuide />
-          </div>
-          <div className="space-y-3">
-            {pages.map((pageText, i) => {
-              const parsed = parseMarkdownPage(pageText);
-              return (
-                <div key={i} className="card p-4 space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-muted uppercase tracking-wider">Page {i + 1}</span>
-                    <button
-                      onClick={() => setPages((rows) => rows.filter((_, j) => j !== i))}
-                      aria-label="Remove page"
-                      className="p-1.5 cursor-pointer flex-shrink-0"
-                      style={{ background: 'transparent', border: 'none', color: 'var(--text-muted)' }}
-                      disabled={pages.length === 1}
-                    >
-                      <Trash2 size={14} />
-                    </button>
-                  </div>
-                  {previewOn ? (
-                    <div>
-                      {parsed.title && <h3 className="font-display text-xl font-bold mb-2 text-primary">{parsed.title}</h3>}
-                      <div className="prose-reading text-sm">
-                        <ReactMarkdown remarkPlugins={[remarkGfm]}>{parsed.body}</ReactMarkdown>
-                      </div>
-                    </div>
-                  ) : (
-                    <MarkdownField
-                      value={pageText}
-                      onChange={(v) => setPages((rows) => rows.map((r, j) => (j === i ? v : r)))}
-                      placeholder={'# Page title\n\nMarkdown content…'}
-                      rows={8}
+
+          {readingSource === 'document' ? (
+            <div className="inset-group p-4 space-y-3">
+              <label className="block text-xs text-muted">
+                Choose an uploaded textbook or reading
+                <select
+                  className="ios-input py-2 text-sm mt-1"
+                  value={selectedDocId}
+                  onChange={e => setSelectedDocId(e.target.value)}
+                >
+                  <option value="">Select a document…</option>
+                  {classDocs.map(doc => (
+                    <option key={doc.id} value={doc.id}>
+                      {doc.title} ({doc.kind === 'reading' ? 'Reading' : 'Textbook'} · {doc.className} · {doc.format.toUpperCase()})
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <div className="grid grid-cols-2 gap-2">
+                <label className="text-xs text-muted">
+                  Start page (optional)
+                  <input
+                    type="number"
+                    min={1}
+                    max={5000}
+                    value={startPage}
+                    onChange={e => setStartPage(e.target.value)}
+                    placeholder="e.g. 12"
+                    className="ios-input py-1.5 text-sm mt-1"
+                  />
+                </label>
+                <label className="text-xs text-muted">
+                  End page (optional)
+                  <input
+                    type="number"
+                    min={1}
+                    max={5000}
+                    value={endPage}
+                    onChange={e => setEndPage(e.target.value)}
+                    placeholder="e.g. 16"
+                    className="ios-input py-1.5 text-sm mt-1"
+                  />
+                </label>
+              </div>
+
+              <div className="pt-2 border-t space-y-2" style={{ borderColor: 'var(--border)' }}>
+                <p className="text-xs text-muted">Or upload a new PDF/EPUB as a class reading (up to {MAX_CLASS_DOCUMENT_MB} MB):</p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <select
+                    aria-label="Class for new reading upload"
+                    className="ios-input py-1.5 text-sm flex-1 min-w-[10rem]"
+                    value={uploadClassId}
+                    onChange={e => setUploadClassId(e.target.value)}
+                  >
+                    <option value="">Choose class…</option>
+                    {teacherClasses.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                  </select>
+                  <label className="outlineBtn cursor-pointer text-sm">
+                    <Upload size={15} />
+                    {uploadingDoc
+                      ? (uploadDocProgress !== null && uploadDocProgress < 100 ? `Uploading ${uploadDocProgress}%…` : 'Uploading…')
+                      : 'Upload PDF / EPUB'}
+                    <input
+                      type="file"
+                      accept=".pdf,.epub"
+                      hidden
+                      disabled={!uploadClassId || uploadingDoc}
+                      onChange={e => {
+                        const file = e.currentTarget.files?.[0];
+                        e.currentTarget.value = '';
+                        if (file) void uploadReadingFile(file);
+                      }}
                     />
-                  )}
+                  </label>
                 </div>
-              );
-            })}
-            <Button variant="ghost" size="sm" onClick={() => setPages((rows) => [...rows, blankPage()])}>
-              <Plus size={14} /> Add page
-            </Button>
-          </div>
+              </div>
+            </div>
+          ) : (
+            <>
+              <div className="flex items-center justify-between mb-1">
+                <div className="section-label !mb-0">Pages</div>
+                <button
+                  onClick={() => setPreviewOn((p) => !p)}
+                  className="text-xs font-medium flex items-center gap-1 cursor-pointer mr-1"
+                  style={{ background: 'transparent', border: 'none', color: 'var(--accent)' }}
+                >
+                  {previewOn ? <><Pencil size={12} /> Edit</> : <><Eye size={12} /> Preview</>}
+                </button>
+              </div>
+              <div className="mb-3">
+                <MarkdownFormattingGuide />
+              </div>
+              <div className="space-y-3">
+                {pages.map((pageText, i) => {
+                  const parsed = parseMarkdownPage(pageText);
+                  return (
+                    <div key={i} className="card p-4 space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-semibold text-muted uppercase tracking-wider">Page {i + 1}</span>
+                        <button
+                          onClick={() => setPages((rows) => rows.filter((_, j) => j !== i))}
+                          aria-label="Remove page"
+                          className="p-1.5 cursor-pointer flex-shrink-0"
+                          style={{ background: 'transparent', border: 'none', color: 'var(--text-muted)' }}
+                          disabled={pages.length === 1}
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </div>
+                      {previewOn ? (
+                        <div>
+                          {parsed.title && <h3 className="font-display text-xl font-bold mb-2 text-primary">{parsed.title}</h3>}
+                          <div className="prose-reading text-sm">
+                            <ReactMarkdown remarkPlugins={[remarkGfm]}>{parsed.body}</ReactMarkdown>
+                          </div>
+                        </div>
+                      ) : (
+                        <MarkdownField
+                          value={pageText}
+                          onChange={(v) => setPages((rows) => rows.map((r, j) => (j === i ? v : r)))}
+                          placeholder={'# Page title\n\nMarkdown content…'}
+                          rows={8}
+                        />
+                      )}
+                    </div>
+                  );
+                })}
+                <Button variant="ghost" size="sm" onClick={() => setPages((rows) => [...rows, blankPage()])}>
+                  <Plus size={14} /> Add page
+                </Button>
+              </div>
+            </>
+          )}
         </section>
       )}
 

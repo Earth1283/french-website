@@ -84,10 +84,55 @@ export const classroomApi = {
     }),
 
   get: <T>(path: string) => request<T>(path),
-  uploadTextbook: (classId: string, file: File, title: string, format: string) =>
-    request('/api/teacher/textbooks/class/' + classId + '?' + new URLSearchParams({ title, format }), {
-      method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: file,
+  uploadTextbook: async (
+    classId: string,
+    file: File,
+    title: string,
+    format: string,
+    kind: 'textbook' | 'reading' = 'textbook',
+    onProgress?: (fraction: number) => void,
+  ): Promise<{ id: string; kind: 'textbook' | 'reading' }> => {
+    const CHUNK_BYTES = 16 * 1024 * 1024;
+    if (file.size <= CHUNK_BYTES) {
+      const res = await request<{ id: string; kind: 'textbook' | 'reading' }>(
+        '/api/teacher/textbooks/class/' + classId + '?' + new URLSearchParams({ title, format, kind }),
+        { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: file },
+      );
+      onProgress?.(1);
+      return res;
+    }
+    const { uploadId } = await request<{ uploadId: string }>(
+      '/api/teacher/textbooks/class/' + classId + '/uploads',
+      { method: 'POST', body: JSON.stringify({ size: file.size }) },
+    );
+    let offset = 0;
+    while (offset < file.size) {
+      const end = Math.min(file.size, offset + CHUNK_BYTES);
+      const chunk = file.slice(offset, end);
+      const step = await request<{ offset: number }>(
+        '/api/teacher/textbooks/class/' + classId + '/uploads/' + uploadId + '?offset=' + offset,
+        { method: 'PUT', headers: { 'Content-Type': 'application/octet-stream' }, body: chunk },
+      );
+      offset = step.offset;
+      onProgress?.(offset / file.size);
+    }
+    return request<{ id: string; kind: 'textbook' | 'reading' }>(
+      '/api/teacher/textbooks/class/' + classId + '/uploads/' + uploadId + '/complete',
+      { method: 'POST', body: JSON.stringify({ title, format, kind, size: file.size }) },
+    );
+  },
+  updateTextbook: (classId: string, id: string, patch: { title?: string; kind?: 'textbook' | 'reading' }) =>
+    request('/api/teacher/textbooks/class/' + classId + '/' + id, {
+      method: 'PATCH', body: JSON.stringify(patch),
     }),
+  downloadTextbook: async (role: 'teacher' | 'student', id: string, fallbackFilename: string) => {
+    const { backendUrl } = useClassroomStore.getState();
+    const { url } = await request<{ url: string }>('/api/' + role + '/textbooks/' + id + '/download', { method: 'POST' });
+    const link = document.createElement('a');
+    link.href = backendUrl + url;
+    link.download = fallbackFilename;
+    link.click();
+  },
   textbookBytes: async (path: string, signal: AbortSignal, range?: [number, number]) => {
     const headers = new Headers();
     if (range) headers.set('Range', 'bytes=' + range[0] + '-' + (range[1] - 1));

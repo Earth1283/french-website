@@ -1,11 +1,18 @@
-import { useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import {Notes} from './WorkspaceTools';
 import {useClassroomStore} from '../../stores/classroomStore';
 import { Link, useParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { STEP_FORWARD } from '../../utils/motion';
-import { ArrowRight, ChevronLeft, ChevronRight, CheckCircle2, PartyPopper, Flag, Check } from 'lucide-react';
+import { ArrowRight, ChevronLeft, ChevronRight, CheckCircle2, Download, PartyPopper, Flag, Check } from 'lucide-react';
 import { classroomApi } from '../../services/classroom';
+import { openTextbook, type RemotePdf } from '../../services/textbooks';
+import type { ReadingFile } from '../../services/readingLibrary';
+import { ReaderLoading } from '../../components/reader/ReaderControls';
+import '../../styles/reader.css';
+
+const PdfReader = lazy(() => import('../../components/reader/PdfReader'));
+const EpubReader = lazy(() => import('../../components/reader/EpubReader'));
 import { FlashCard } from '../../components/lesson/FlashCard';
 import { MultipleChoice } from '../../components/lesson/MultipleChoice';
 import { FillInBlank } from '../../components/lesson/FillInBlank';
@@ -46,7 +53,36 @@ export function Assignment() {
   const [listeningAnswers, setListeningAnswers] = useState<(string | undefined)[]>([]);
   const [listeningResults, setListeningResults] = useState<boolean[] | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [docEntry, setDocEntry] = useState<ReadingFile | RemotePdf | null>(null);
+  const [docError, setDocError] = useState('');
   const draftKey = (preview?'preview-':'')+`classroom-${assignmentId}`;
+  const backendUrl = useClassroomStore(s => s.backendUrl);
+  const profileId = useClassroomStore(s => s.profile?.id);
+  const readingDocument = data?.content.body.kind === 'reading' ? data.content.body.document : undefined;
+  const docPosKey = `reading:${backendUrl}:${profileId}:textbook-${readingDocument?.textbookId ?? ''}`;
+
+  const rememberDocPage = useCallback((position: number) => {
+    try { localStorage.setItem(docPosKey, String(position)); } catch { /* Storage optional. */ }
+  }, [docPosKey]);
+
+  useEffect(() => {
+    if (phase !== 'reading' || !readingDocument) return;
+    const controller = new AbortController();
+    setDocEntry(null);
+    setDocError('');
+    openTextbook(
+      readingDocument.textbookId,
+      preview ? 'teacher' : 'student',
+      docPosKey,
+      controller.signal,
+      readingDocument.startPage ?? 1,
+    ).then(loaded => {
+      if (!controller.signal.aborted) setDocEntry(loaded);
+    }).catch(() => {
+      if (!controller.signal.aborted) setDocError('This reading document is unavailable right now.');
+    });
+    return () => controller.abort();
+  }, [phase, readingDocument, preview, docPosKey]);
   const draft = useExamStore(s => s.drafts[draftKey]);
   const setDraft = useExamStore(s => s.setDraft);
   const clearDraft = useExamStore(s => s.clearDraft);
@@ -202,8 +238,19 @@ export function Assignment() {
             {content.subtitle && <p className="text-secondary mt-2">{content.subtitle}</p>}
           </div>
           <div className="flex items-center justify-center gap-2 flex-wrap">
-            {isReading && <span className="chip">📄 {readingPages.length} pages</span>}
-            {isReading && exercises.length > 0 && <span className="chip">✏️ {exercises.length} questions after</span>}
+            {isReading && !readingDocument && <span className="chip">{readingPages.length} pages</span>}
+            {isReading && readingDocument && (
+              <span className="chip">
+                {readingDocument.startPage && readingDocument.endPage
+                  ? `Pages ${readingDocument.startPage}-${readingDocument.endPage}`
+                  : readingDocument.startPage
+                    ? `From page ${readingDocument.startPage}`
+                    : readingDocument.endPage
+                      ? `Up to page ${readingDocument.endPage}`
+                      : 'PDF / EPUB reading'}
+              </span>
+            )}
+            {isReading && exercises.length > 0 && <span className="chip">{exercises.length} questions after</span>}
             {listeningBody && <span className="chip">🎧 {listeningBody.questions.length} questions · {listeningBody.plays === 1 ? 'heard once' : `heard ${listeningBody.plays}×`}</span>}
             {writingBody && <span className="chip">✍️ {writingBody.minWords}+ mots{writingBody.timeMinutes ? ` · ${writingBody.timeMinutes} min` : ''}</span>}
             {(content.body.kind === 'lesson' || content.body.kind === 'quiz') && vocab.length > 0 && <span className="chip">📖 {vocab.length} vocab items</span>}
@@ -294,6 +341,65 @@ export function Assignment() {
   }
 
   if (phase === 'reading') {
+    if (readingDocument) {
+      return (
+        <div className="reader-document space-y-4">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <Link
+                to="/classes"
+                aria-label="Back to My Classes"
+                className="w-9 h-9 flex items-center justify-center rounded-full ios-press no-underline flex-shrink-0"
+                style={{ backgroundColor: 'var(--bg-card)', color: 'var(--accent)', border: '1px solid var(--hairline)', boxShadow: 'var(--shadow-1)' }}
+              >
+                <ChevronLeft size={20} strokeWidth={2.4} />
+              </Link>
+              <div className="min-w-0">
+                <p className="text-sm font-semibold text-primary truncate">{content.title}</p>
+                {(readingDocument.startPage || readingDocument.endPage) && (
+                  <p className="text-xs text-muted">
+                    {readingDocument.startPage && readingDocument.endPage
+                      ? `Assigned pages ${readingDocument.startPage}-${readingDocument.endPage}`
+                      : readingDocument.startPage
+                        ? `Start on page ${readingDocument.startPage}`
+                        : `Read up to page ${readingDocument.endPage}`}
+                  </p>
+                )}
+              </div>
+            </div>
+            <button
+              type="button"
+              className="outlineBtn reader-download-btn"
+              onClick={() => void classroomApi.downloadTextbook(
+                preview ? 'teacher' : 'student',
+                readingDocument.textbookId,
+                content.title + (docEntry ? '.' + docEntry.format : '.pdf'),
+              )}
+            >
+              <Download size={15} /> Download
+            </button>
+          </div>
+          {docError ? (
+            <p role="alert" className="reader-message">{docError}</p>
+          ) : !docEntry ? (
+            <ReaderLoading label="Opening reading…" />
+          ) : (
+            <Suspense fallback={<ReaderLoading label="Opening reading…" />}>
+              {docEntry.format === 'pdf'
+                ? <PdfReader entry={docEntry} remember={rememberDocPage} />
+                : <EpubReader entry={docEntry} remember={rememberDocPage} />}
+            </Suspense>
+          )}
+          <div className="flex justify-end pt-2">
+            <Button onClick={finishReading} disabled={submitting}>
+              {submitting ? 'Saving…' : exercises.length > 0 ? 'Continue to the questions' : readingGradable ? 'Finish for XP' : 'Mark as Read'}
+              <ArrowRight size={16} />
+            </Button>
+          </div>
+        </div>
+      );
+    }
+
     return (
       <div className="max-w-xl mx-auto px-4 py-6">
         <div className="flex items-center gap-3 mb-6">

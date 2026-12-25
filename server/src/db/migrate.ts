@@ -1,11 +1,54 @@
-import { readdirSync, readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Database from 'better-sqlite3';
+import { extForAudioMime } from '../lib/mediaFiles.js';
 
 const MIGRATIONS_DIR = join(dirname(fileURLToPath(import.meta.url)), 'migrations');
 
-export function runMigrations(db: Database.Database): void {
+function hasColumn(db: Database.Database, table: string, column: string): boolean {
+  const rows = db.pragma(`table_info(${table})`) as Array<{ name: string }>;
+  return rows.some(row => row.name === column);
+}
+
+function writeExtractedFile(fullPath: string, bytes: Buffer): void {
+  mkdirSync(dirname(fullPath), { recursive: true });
+  const temp = `${fullPath}.tmp-${randomUUID()}`;
+  try {
+    writeFileSync(temp, bytes);
+    renameSync(temp, fullPath);
+  } catch (err) {
+    rmSync(temp, { force: true });
+    throw err;
+  }
+}
+
+function extractMediaBlobsToDisk(db: Database.Database, targetDir: string): number {
+  let extracted = 0;
+
+  if (hasColumn(db, 'content_audio', 'bytes')) {
+    const stmt = db.prepare('SELECT content_id, mime_type, bytes FROM content_audio');
+    for (const row of stmt.iterate() as Iterable<{ content_id: string; mime_type: string; bytes: Buffer }>) {
+      const dest = join(targetDir, 'audio', `${row.content_id}.${extForAudioMime(row.mime_type)}`);
+      writeExtractedFile(dest, row.bytes);
+      extracted += 1;
+    }
+  }
+
+  if (hasColumn(db, 'textbooks', 'data')) {
+    const stmt = db.prepare('SELECT id, format, data FROM textbooks');
+    for (const row of stmt.iterate() as Iterable<{ id: string; format: string; data: Buffer }>) {
+      const dest = join(targetDir, 'textbooks', `${row.id}.${row.format}`);
+      writeExtractedFile(dest, row.data);
+      extracted += 1;
+    }
+  }
+
+  return extracted;
+}
+
+export function runMigrations(db: Database.Database, dataDir?: string): void {
   db.exec(`
     CREATE TABLE IF NOT EXISTS schema_migrations (
       name TEXT PRIMARY KEY,
@@ -32,8 +75,22 @@ export function runMigrations(db: Database.Database): void {
     }
   }
 
+  const targetDir = dataDir
+    ? resolve(dataDir)
+    : !db.memory
+      ? dirname(db.name)
+      : process.env.DATA_DIR
+        ? resolve(process.env.DATA_DIR)
+        : resolve('data');
+
+  let shouldVacuum = false;
+
   for (const file of files) {
     if (applied.has(file)) continue;
+    if (file === '017_disk_media.sql') {
+      const extracted = extractMediaBlobsToDisk(db, targetDir);
+      if (extracted > 0 && !db.memory) shouldVacuum = true;
+    }
     const sql = readFileSync(join(MIGRATIONS_DIR, file), 'utf8');
     const run = db.transaction(() => {
       db.exec(sql);
@@ -54,5 +111,9 @@ export function runMigrations(db: Database.Database): void {
       db.pragma('foreign_keys = ON');
     }
     console.log(`[migrate] applied ${file}`);
+  }
+
+  if (shouldVacuum) {
+    db.exec('VACUUM');
   }
 }

@@ -194,3 +194,67 @@ it('preserves populated version 11 classrooms and verifies the recovery copy', a
   expect(snapshot(backup)).toEqual(before);
   backup.close();
 });
+
+it('extracts existing SQLite audio and textbook BLOBs to disk pointers during migration 017', async () => {
+  const { default: Database } = await import('better-sqlite3');
+  const { runMigrations } = await import('../src/db/migrate.js');
+  const { mkdtempSync, readFileSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+
+  const dir = mkdtempSync(join(tmpdir(), 'mig-017-'));
+  try {
+    const fixture = new Database(join(dir, 'legacy.sqlite3'));
+    fixture.exec(`
+      CREATE TABLE schema_migrations (name TEXT PRIMARY KEY, applied_at TEXT NOT NULL DEFAULT (datetime('now')));
+      CREATE TABLE teachers (id TEXT PRIMARY KEY);
+      CREATE TABLE classes (id TEXT PRIMARY KEY);
+      CREATE TABLE content_items (id TEXT PRIMARY KEY);
+      INSERT INTO teachers VALUES ('t1');
+      INSERT INTO classes VALUES ('c1');
+      INSERT INTO content_items VALUES ('ci1');
+      CREATE TABLE content_audio (
+        content_id TEXT PRIMARY KEY REFERENCES content_items(id) ON DELETE CASCADE,
+        mime_type TEXT NOT NULL,
+        bytes BLOB NOT NULL
+      );
+      CREATE TABLE textbooks (
+        id TEXT PRIMARY KEY,
+        class_id TEXT NOT NULL REFERENCES classes(id) ON DELETE CASCADE,
+        title TEXT NOT NULL,
+        format TEXT NOT NULL CHECK(format IN ('pdf','epub')),
+        data BLOB NOT NULL
+      );
+    `);
+    for (let i = 1; i <= 16; i++) {
+      const files = [
+        '001_init.sql', '002_flags.sql', '003_attempt_unique.sql', '004_content_soft_delete.sql',
+        '005_recovery_codes.sql', '006_reading_content.sql', '007_listening_writing.sql', '008_announcements.sql',
+        '009_attempt_controls_and_bank.sql', '010_reading_questions_bank_link.sql', '011_class_teachers.sql',
+        '012_workspace.sql', '013_content_audio.sql', '014_classroom_usernames.sql', '015_textbooks.sql',
+        '016_student_setup.sql',
+      ];
+      fixture.prepare('INSERT INTO schema_migrations (name) VALUES (?)').run(files[i - 1]);
+    }
+    const audioBytes = Buffer.from('RIFF1234WAVElegacy');
+    const pdfBytes = Buffer.from('%PDF-1.4\nlegacy-textbook');
+    fixture.prepare('INSERT INTO content_audio VALUES (?, ?, ?)').run('ci1', 'audio/wav', audioBytes);
+    fixture.prepare('INSERT INTO textbooks VALUES (?, ?, ?, ?, ?)').run('tb1', 'c1', 'Legacy Book', 'pdf', pdfBytes);
+
+    runMigrations(fixture, dir);
+
+    const audioRow = fixture.prepare('SELECT file_path, byte_size FROM content_audio WHERE content_id = ?').get('ci1') as { file_path: string; byte_size: number };
+    expect(audioRow).toEqual({ file_path: 'audio/ci1.wav', byte_size: audioBytes.length });
+    expect(readFileSync(join(dir, audioRow.file_path))).toEqual(audioBytes);
+
+    const tbRow = fixture.prepare('SELECT file_path, byte_size, kind FROM textbooks WHERE id = ?').get('tb1') as { file_path: string; byte_size: number; kind: string };
+    expect(tbRow).toEqual({ file_path: 'textbooks/tb1.pdf', byte_size: pdfBytes.length, kind: 'textbook' });
+    expect(readFileSync(join(dir, tbRow.file_path))).toEqual(pdfBytes);
+
+    expect((fixture.pragma('table_info(content_audio)') as Array<{ name: string }>).map(c => c.name)).not.toContain('bytes');
+    expect((fixture.pragma('table_info(textbooks)') as Array<{ name: string }>).map(c => c.name)).not.toContain('data');
+    fixture.close();
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

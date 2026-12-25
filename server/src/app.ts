@@ -9,6 +9,7 @@ import { authRouter } from './routes/auth.js';
 import { healthRouter } from './routes/health.js';
 import { studentRouter } from './routes/student.js';
 import { teacherRouter } from './routes/teacher.js';
+import { publicTextbookDownloadRouter } from './routes/textbooks.js';
 
 export const app = express();
 
@@ -28,6 +29,7 @@ app.use(express.json({ limit: '1mb' }));
 
 app.use('/api', healthRouter);
 app.use('/api/auth', authRouter);
+app.use('/api/textbooks', publicTextbookDownloadRouter);
 app.use('/api/teacher', teacherRouter);
 app.use('/api/student', studentRouter);
 
@@ -41,7 +43,15 @@ if (process.argv.includes('--serve-site')) {
   if (!existsSync(join(site, 'index.html'))) {
     throw new Error('Website build missing. Run npm run build:self-hosted from the repository root.');
   }
-  app.use(express.static(site));
+  app.use(express.static(site, {
+    setHeaders(res, filePath) {
+      if (filePath.includes(`${join('dist', 'assets')}`) || filePath.includes('/assets/')) {
+        res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      } else if (filePath.endsWith('index.html') || filePath.endsWith('sw.js')) {
+        res.setHeader('Cache-Control', 'no-cache');
+      }
+    },
+  }));
 } else {
   app.get('/', (_req, res) => {
     res.type('html').send(`<!doctype html>

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { List, Minus, Plus } from 'lucide-react';
 import type { ReadingFile } from '../../services/readingLibrary';
 import { openEpub } from './epub';
-import { ReaderButton, ReaderLoading, ReaderPagination, readerArrowKeys } from './ReaderControls';
+import { ReaderButton, ReaderLoading, ReaderPagination, ReaderProgressBar, readerArrowKeys } from './ReaderControls';
 
 type Book = Awaited<ReturnType<typeof openEpub>>;
 type Location = { position: number; anchor: string };
@@ -41,6 +41,7 @@ function EpubChapters({ book, initialPosition, remember }: {
   const [location, setLocation] = useState<Location>({ position: Math.min(initialPosition, total), anchor: '' });
   const { position, anchor } = location;
   const [fontSize, setFontSize] = useState(1.1);
+  const [chapterScrollRatio, setChapterScrollRatio] = useState(0);
   const [status, setStatus] = useState<'opening' | 'ready' | 'error'>('opening');
   const stage = useRef<HTMLDivElement>(null);
   const article = useRef<HTMLElement>(null);
@@ -80,6 +81,11 @@ function EpubChapters({ book, initialPosition, remember }: {
     } else {
       stage.current?.scrollTo(0, 0);
     }
+    const el = stage.current;
+    if (el) {
+      const max = el.scrollHeight - el.clientHeight;
+      setChapterScrollRatio(max <= 1 ? 1 : Math.min(1, Math.max(0, el.scrollTop / max)));
+    }
   }, [status, location, anchor]);
 
   function go(target: number, anchor = '') {
@@ -109,6 +115,11 @@ function EpubChapters({ book, initialPosition, remember }: {
         </div>
       </div>
       <div className="reader-stage reader-epub-stage" role="region" aria-label="EPUB chapter viewer" tabIndex={0} ref={stage}
+        onScroll={event => {
+          const el = event.currentTarget;
+          const max = el.scrollHeight - el.clientHeight;
+          setChapterScrollRatio(max <= 1 ? 1 : Math.min(1, Math.max(0, el.scrollTop / max)));
+        }}
         onKeyDown={event => readerArrowKeys(event, position, go)}>
         {status === 'opening' && <ReaderLoading label="Opening chapter…" />}
         {status === 'error' && <p className="reader-message" role="alert">This chapter couldn’t be displayed.</p>}
@@ -123,7 +134,12 @@ function EpubChapters({ book, initialPosition, remember }: {
       </div>
       <div className="reader-footer">
         <span role="status">Chapter {position} of {total}</span>
-        <progress aria-label="EPUB reading position" max={total} value={position} />
+        <ReaderProgressBar
+          label="EPUB reading position"
+          value={position}
+          max={total}
+          ratio={(position - 1 + chapterScrollRatio) / Math.max(1, total)}
+        />
       </div>
     </div>
   );

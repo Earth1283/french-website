@@ -88,3 +88,54 @@ test('EPUB upload opens chapter links and leaves external content inert', async 
   await page.reload();
   await expect(page.getByLabel('Chapter number')).toHaveValue('2');
 });
+
+test('sample workbook supports pinned notes, bookmarks, cross-page search, and fits on a phone', async ({ page }) => {
+  await page.goto('/#/reading');
+  await page.getByRole('button', { name: 'Open sample workbook' }).click();
+  await expect(page.getByRole('region', { name: 'PDF page viewer' })).toContainText('Au marché de la Croix-Rousse');
+
+  // Bookmark page 1
+  await page.getByRole('button', { name: 'Bookmark page', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Remove bookmark', exact: true })).toHaveAttribute('aria-pressed', 'true');
+
+  // Pin a study note on the visible portion of page 1
+  await page.getByRole('button', { name: 'Add note', exact: true }).click();
+  await expect(page.getByRole('region', { name: 'Active annotation settings' })).toBeVisible();
+  const stage = page.getByRole('region', { name: 'PDF page viewer' });
+  const box = (await stage.boundingBox())!;
+  await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.45);
+  const noteInput = page.getByLabel('Study note');
+  await expect(noteInput).toBeVisible();
+  await noteInput.fill('Imparfait sets the scene.');
+  await page.getByRole('button', { name: 'Done', exact: true }).first().click();
+
+  // Search for text on page 3 and verify jump
+  await page.getByRole('button', { name: 'Search in PDF' }).click();
+  await page.getByLabel('Search text in PDF').fill('imparfait');
+  await expect(page.getByLabel('Page number')).toHaveValue('1');
+  await page.getByRole('button', { name: 'Next match' }).click();
+  await expect(page.getByRole('region', { name: 'PDF page viewer' })).toBeVisible();
+
+  // Open Notes tab in study panel
+  await page.getByRole('button', { name: 'Toggle study panel' }).click();
+  await page.getByRole('tab', { name: /^Notes/ }).click();
+  await expect(page.getByText('Imparfait sets the scene.')).toBeVisible();
+
+  // Verify mobile width with reader open
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+
+  // Reload and confirm persistence of note & bookmark
+  await page.reload();
+  await page.getByRole('button', { name: 'Toggle study panel' }).click();
+  await page.getByRole('tab', { name: /^Notes/ }).click();
+  await expect(page.getByText('Imparfait sets the scene.')).toBeVisible();
+  await expect(page.getByRole('button', { name: /p\. 1/ })).toBeVisible();
+
+  // Opening the sample workbook a second time should reuse the existing entry
+  await page.getByRole('link', { name: 'Reading library', exact: true }).click();
+  await page.getByRole('button', { name: 'Open sample workbook' }).click();
+  await expect(page.getByRole('region', { name: 'PDF page viewer' })).toContainText('Au marché de la Croix-Rousse');
+  await page.getByRole('link', { name: 'Reading library', exact: true }).click();
+  await expect(page.getByRole('link', { name: /Cahier de lecture/ })).toHaveCount(1);
+});

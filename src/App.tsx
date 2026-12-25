@@ -77,13 +77,6 @@ const IDLE_PRELOAD_ORDER = [
   loadHome,
   loadUnitDetail,
   loadLesson,
-  loadPhrasebook,
-  loadReview,
-  loadProfile,
-  loadConversation,
-  loadExamHub,
-  loadSettings,
-  loadClassesHome,
 ];
 
 const ACCENT_HOVER: Record<string, string> = {

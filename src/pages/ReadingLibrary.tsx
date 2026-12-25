@@ -1,17 +1,19 @@
 import { Textbooks } from '../components/reader/Textbooks';
 import { openTextbook, type RemotePdf } from '../services/textbooks';
+import { classroomApi } from '../services/classroom';
 import { useClassroomStore } from '../stores/classroomStore';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, ArrowUpFromLine, BookOpen, ChevronRight, FileText, HardDrive, Trash2 } from 'lucide-react';
+import { ArrowLeft, ArrowUpFromLine, BookOpen, ChevronRight, Download, FileText, HardDrive, Trash2 } from 'lucide-react';
 import {
   addReadingFile, getReadingFile, listReadingFiles, MAX_READING_FILE_MB, removeReadingFile,
-  saveReadingPosition, type ReadingFile,
+  SAMPLE_WORKBOOK_ID, SAMPLE_WORKBOOK_TITLE, saveReadingPosition, type ReadingFile,
 } from '../services/readingLibrary';
 import { ReaderButton, ReaderLoading } from '../components/reader/ReaderControls';
 import '../styles/reader.css';
 
-const PdfReader = lazy(() => import('../components/reader/PdfReader'));
+const loadPdfReader = () => import('../components/reader/PdfReader');
+const PdfReader = lazy(loadPdfReader);
 const EpubReader = lazy(() => import('../components/reader/EpubReader'));
 
 export function ReadingLibrary() {
@@ -84,11 +86,37 @@ function Library() {
       return;
     }
 
+    if (extension === 'pdf') void loadPdfReader();
+
     try {
       const entry = await addReadingFile(file, extension, title);
       navigate('/reading/' + entry.id);
     } catch {
       setError('We couldn’t save this file. Check that your browser allows storage and has space available.');
+    } finally {
+      setBusy(false);
+      inFlight.current = false;
+    }
+  }
+
+  async function openSample() {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setBusy(true);
+    setError('');
+    try {
+      const current = entries ?? await listReadingFiles();
+      const existing = current.find(file => file.id === SAMPLE_WORKBOOK_ID || file.title.startsWith('Cahier de lecture'));
+      if (existing) {
+        navigate('/reading/' + existing.id);
+        return;
+      }
+      const { createSampleFrenchWorkbook } = await import('../services/sampleFrenchPdf');
+      const file = await createSampleFrenchWorkbook();
+      const entry = await addReadingFile(file, 'pdf', SAMPLE_WORKBOOK_TITLE, SAMPLE_WORKBOOK_ID);
+      navigate('/reading/' + entry.id);
+    } catch {
+      setError('We couldn’t create the sample workbook in this browser.');
     } finally {
       setBusy(false);
       inFlight.current = false;
@@ -153,8 +181,14 @@ function Library() {
           <h2>{dragging ? 'Drop your file here' : 'Open a document'}</h2>
           <p>Drop a PDF or EPUB here, up to {MAX_READING_FILE_MB} MB.</p>
         </div>
-        <button type="button" className={entries?.length ? 'outlineBtn' : 'solidBtn'}
-          onClick={() => fileInput.current?.click()} disabled={busy} ref={openButton}>Choose a file</button>
+        <div className="reader-dropzone-actions">
+          <button type="button" className={entries?.length ? 'outlineBtn' : 'solidBtn'}
+            onClick={() => fileInput.current?.click()} disabled={busy} ref={openButton}>Choose a file</button>
+          <button type="button" className="outlineBtn"
+            onMouseEnter={() => void loadPdfReader()}
+            onFocus={() => void loadPdfReader()}
+            onClick={() => void openSample()} disabled={busy}>Open sample workbook</button>
+        </div>
       </section>
       {busy && <p className="reader-library-feedback" role="status">Adding your document…</p>}
       {error && <p className="reader-library-feedback is-error" role="alert">{error}</p>}
@@ -165,7 +199,9 @@ function Library() {
           <ul>
             {entries?.map(entry => (
               <li key={entry.id} className="reader-saved-row">
-                <Link className="reader-saved-link" to={'/reading/' + entry.id}>
+                <Link className="reader-saved-link" to={'/reading/' + entry.id}
+                  onMouseEnter={() => { if (entry.format === 'pdf') void loadPdfReader(); }}
+                  onFocus={() => { if (entry.format === 'pdf') void loadPdfReader(); }}>
                   <span className="reader-format-icon"><FormatIcon format={entry.format} /></span>
                   <span className="reader-saved-title">
                     <strong>{entry.title}</strong>
@@ -195,9 +231,10 @@ function DocumentReader({ id }: { id: string }) {
   const { role, backendUrl, profile } = useClassroomStore();
   const shared = id.startsWith('textbook-');
   const key = 'reading:' + backendUrl + ':' + profile?.id + ':' + id;
-  const [entry, setEntry] = useState<ReadingFile | RemotePdf | null>();
+  const [entry, setEntry] = useState<ReadingFile | RemotePdf | null | undefined>();
   const [error, setError] = useState('');
   const [positionError, setPositionError] = useState(false);
+  const [focusMode, setFocusMode] = useState(false);
   const remember = useCallback((position: number) => {
     if (shared) {
       try { localStorage.setItem(key, String(position)); setPositionError(false); }
@@ -222,11 +259,34 @@ function DocumentReader({ id }: { id: string }) {
     return () => controller.abort();
   }, [id, key, shared, role]);
 
+  function downloadDocument() {
+    if (!entry) return;
+    if ('file' in entry) {
+      const url = URL.createObjectURL(entry.file);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = entry.title + '.' + entry.format;
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    } else if (shared && role) {
+      void classroomApi.downloadTextbook(role, id.slice('textbook-'.length), entry.title + '.' + entry.format);
+    } else if (entry.format === 'pdf') {
+      void import('../services/pdfExport').then(m => m.downloadOriginalPdf(entry));
+    }
+  }
+
   return (
-    <div className="reader-document">
+    <div className={'reader-document' + (focusMode ? ' is-focus' : '')}>
       <header className="reader-document-header">
-        <Link to="/reading" className="reader-back"><ArrowLeft size={17} /> Reading library</Link>
-        {entry && (
+        <div className="reader-document-header-top">
+          <Link to="/reading" className="reader-back"><ArrowLeft size={17} /> Reading library</Link>
+          {entry && (entry.format === 'pdf' || 'file' in entry) && (
+            <button type="button" className="outlineBtn reader-download-btn" onClick={downloadDocument}>
+              <Download size={15} /> Download
+            </button>
+          )}
+        </div>
+        {entry && !focusMode && (
           <div className="reader-document-title">
             <span className="reader-format-icon"><FormatIcon format={entry.format} /></span>
             <div>
@@ -241,7 +301,14 @@ function DocumentReader({ id }: { id: string }) {
         : !entry ? <ReaderLoading label="Opening document…" />
         : (
           <Suspense fallback={<ReaderLoading label="Opening document…" />}>
-            {entry.format === 'pdf' ? <PdfReader entry={entry} remember={remember} /> : <EpubReader entry={entry} remember={remember} />}
+            {entry.format === 'pdf' ? (
+              <PdfReader
+                entry={entry}
+                remember={remember}
+                focusMode={focusMode}
+                onToggleFocus={() => setFocusMode(f => !f)}
+              />
+            ) : <EpubReader entry={entry} remember={remember} />}
           </Suspense>
         )}
       {positionError && <p className="reader-library-feedback is-error" role="status">Your reading position couldn’t be saved.</p>}

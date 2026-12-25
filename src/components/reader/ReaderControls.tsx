@@ -58,3 +58,24 @@ export function readerArrowKeys(event: KeyboardEvent, position: number, go: (pos
 export function ReaderLoading({ label }: { label: string }) {
   return <div className="reader-loading" role="status"><span className="reader-loading-page" />{label}</div>;
 }
+
+export function ReaderProgressBar({ label, value, max, ratio }: {
+  label: string; value: number; max: number; ratio: number;
+}) {
+  const clamped = Math.min(1, Math.max(0.018, Number.isFinite(ratio) ? ratio : 0));
+  return (
+    <div
+      className="reader-progress"
+      role="progressbar"
+      aria-label={label}
+      aria-valuemin={1}
+      aria-valuemax={max}
+      aria-valuenow={value}
+    >
+      <span
+        className="reader-progress-fill"
+        style={{ transform: `scaleX(${clamped.toFixed(4)})` }}
+      />
+    </div>
+  );
+}

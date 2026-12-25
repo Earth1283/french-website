@@ -84,12 +84,21 @@ const quizBodySchema = z.object({
 // never persist it into body_json (see server/src/lib/contentFiles.ts).
 const readingQuestionSchema = exerciseSchema.extend({
   // The page the answer can be found on, shown to the student with the question.
-  page: z.number().int().min(1).max(50).optional(),
+  page: z.number().int().min(1).max(5000).optional(),
+});
+
+const readingDocumentSchema = z.object({
+  textbookId: z.string().uuid(),
+  startPage: z.number().int().min(1).max(5000).optional(),
+  endPage: z.number().int().min(1).max(5000).optional(),
+}).refine(d => !d.startPage || !d.endPage || d.endPage >= d.startPage, {
+  message: 'End page must be at or after start page',
 });
 
 const readingBodySchema = z.object({
   kind: z.literal('reading'),
-  pages: z.array(z.string().trim().min(1).max(20_000)).min(1).max(50),
+  pages: z.array(z.string().trim().min(1).max(20_000)).max(50).default([]),
+  document: readingDocumentSchema.optional(),
   // Comprehension questions answered after the last page. Copies, not links
   // to the question bank, and graded like a quiz.
   questions: z.array(readingQuestionSchema).max(40).default([]),
@@ -147,15 +156,25 @@ export const contentBodySchema = z
       ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['script'], message: 'Add a script or upload an audio file' });
     }
     if (body.kind !== 'reading') return;
-    body.questions.forEach((q, i) => {
-      if (q.page !== undefined && q.page > body.pages.length) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ['questions', i, 'page'],
-          message: `Question ${i + 1} points at page ${q.page}, but the article has ${body.pages.length}`,
-        });
-      }
-    });
+    if (body.pages.length === 0 && !body.document) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['pages'],
+        message: 'Add at least one page or attach a class PDF or EPUB',
+      });
+      return;
+    }
+    if (!body.document) {
+      body.questions.forEach((q, i) => {
+        if (q.page !== undefined && q.page > body.pages.length) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ['questions', i, 'page'],
+            message: `Question ${i + 1} points at page ${q.page}, but the article has ${body.pages.length}`,
+          });
+        }
+      });
+    }
   });
 export type ContentBody = z.infer<typeof contentBodySchema>;
 
